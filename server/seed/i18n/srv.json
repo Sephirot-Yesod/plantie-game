@@ -1,0 +1,1136 @@
+{
+  "srv.error.invalid_request": {
+    "en": "Some of the information sent is not valid.",
+    "de": "Einige der gesendeten Angaben sind ungültig.",
+    "fr": "Certaines informations envoyées ne sont pas valides.",
+    "es": "Algunos de los datos enviados no son válidos.",
+    "zh": "提交的部分信息无效。"
+  },
+  "srv.error.malformed_request": {
+    "en": "The request could not be read.",
+    "de": "Die Anfrage konnte nicht gelesen werden.",
+    "fr": "La requête n'a pas pu être lue.",
+    "es": "No se pudo leer la solicitud.",
+    "zh": "无法读取请求。"
+  },
+  "srv.error.unauthorized": {
+    "en": "Please sign in to continue.",
+    "de": "Bitte melde dich an, um fortzufahren.",
+    "fr": "Connectez-vous pour continuer.",
+    "es": "Inicia sesión para continuar.",
+    "zh": "请先登录。"
+  },
+  "srv.error.token_expired": {
+    "en": "Your session needs to be refreshed.",
+    "de": "Deine Sitzung muss erneuert werden.",
+    "fr": "Votre session doit être actualisée.",
+    "es": "Tu sesión debe renovarse.",
+    "zh": "登录状态需要刷新。"
+  },
+  "srv.error.session_revoked": {
+    "en": "You have been signed out. Please sign in again.",
+    "de": "Du wurdest abgemeldet. Bitte melde dich erneut an.",
+    "fr": "Vous avez été déconnecté. Veuillez vous reconnecter.",
+    "es": "Se ha cerrado tu sesión. Vuelve a iniciar sesión.",
+    "zh": "你已退出登录，请重新登录。"
+  },
+  "srv.error.refresh_token_invalid": {
+    "en": "Your session has ended. Please sign in again.",
+    "de": "Deine Sitzung ist beendet. Bitte melde dich erneut an.",
+    "fr": "Votre session a pris fin. Veuillez vous reconnecter.",
+    "es": "Tu sesión ha terminado. Vuelve a iniciar sesión.",
+    "zh": "登录已失效，请重新登录。"
+  },
+  "srv.error.forbidden": {
+    "en": "You are not allowed to do this.",
+    "de": "Das ist dir nicht erlaubt.",
+    "fr": "Vous n'êtes pas autorisé à faire cela.",
+    "es": "No tienes permiso para hacer esto.",
+    "zh": "你没有权限执行此操作。"
+  },
+  "srv.error.not_found": {
+    "en": "Not found.",
+    "de": "Nicht gefunden.",
+    "fr": "Introuvable.",
+    "es": "No encontrado.",
+    "zh": "未找到。"
+  },
+  "srv.error.method_not_allowed": {
+    "en": "This action is not supported here.",
+    "de": "Diese Aktion wird hier nicht unterstützt.",
+    "fr": "Cette action n'est pas prise en charge ici.",
+    "es": "Esta acción no se admite aquí.",
+    "zh": "此处不支持该操作。"
+  },
+  "srv.error.payload_too_large": {
+    "en": "The data sent is too large.",
+    "de": "Die gesendeten Daten sind zu groß.",
+    "fr": "Les données envoyées sont trop volumineuses.",
+    "es": "Los datos enviados son demasiado grandes.",
+    "zh": "提交的数据过大。"
+  },
+  "srv.error.unsupported_media_type": {
+    "en": "This type of content is not supported.",
+    "de": "Dieser Inhaltstyp wird nicht unterstützt.",
+    "fr": "Ce type de contenu n'est pas pris en charge.",
+    "es": "Este tipo de contenido no es compatible.",
+    "zh": "不支持该内容类型。"
+  },
+  "srv.error.rate_limited": {
+    "en": "Too many requests. Please try again in {retry_after_s} s.",
+    "de": "Zu viele Anfragen. Bitte versuche es in {retry_after_s} s erneut.",
+    "fr": "Trop de requêtes. Réessayez dans {retry_after_s} s.",
+    "es": "Demasiadas solicitudes. Inténtalo de nuevo en {retry_after_s} s.",
+    "zh": "请求过于频繁，请在 {retry_after_s} 秒后重试。"
+  },
+  "srv.error.internal_error": {
+    "en": "Something went wrong on our side. Please try again.",
+    "de": "Bei uns ist etwas schiefgelaufen. Bitte versuche es erneut.",
+    "fr": "Une erreur s'est produite de notre côté. Veuillez réessayer.",
+    "es": "Algo salió mal por nuestra parte. Inténtalo de nuevo.",
+    "zh": "服务器出了点问题，请重试。"
+  },
+  "srv.error.service_unavailable": {
+    "en": "The service is busy. Please try again shortly.",
+    "de": "Der Dienst ist gerade ausgelastet. Bitte versuche es gleich noch einmal.",
+    "fr": "Le service est occupé. Réessayez dans un instant.",
+    "es": "El servicio está ocupado. Inténtalo de nuevo en un momento.",
+    "zh": "服务繁忙，请稍后重试。"
+  },
+  "srv.error.request_cancelled": {
+    "en": "The request was cancelled.",
+    "de": "Die Anfrage wurde abgebrochen.",
+    "fr": "La requête a été annulée.",
+    "es": "La solicitud se canceló.",
+    "zh": "请求已取消。"
+  },
+  "srv.error.locale_not_found": {
+    "en": "This language is not available.",
+    "de": "Diese Sprache ist nicht verfügbar.",
+    "fr": "Cette langue n'est pas disponible.",
+    "es": "Este idioma no está disponible.",
+    "zh": "暂不支持该语言。"
+  },
+  "srv.error.auth_method_disabled": {
+    "en": "Signing in this way is not available.",
+    "de": "Diese Anmeldemethode ist nicht verfügbar.",
+    "fr": "Ce mode de connexion n'est pas disponible.",
+    "es": "Este método de inicio de sesión no está disponible.",
+    "zh": "暂不支持该登录方式。"
+  },
+  "srv.error.identifier_invalid": {
+    "en": "Enter a valid email address or phone number.",
+    "de": "Gib eine gültige E-Mail-Adresse oder Telefonnummer ein.",
+    "fr": "Saisissez une adresse e-mail ou un numéro de téléphone valide.",
+    "es": "Introduce un correo electrónico o un número de teléfono válido.",
+    "zh": "请输入有效的邮箱或手机号。"
+  },
+  "srv.error.otp_cooldown": {
+    "en": "Please wait {retry_after_s} s before requesting a new code.",
+    "de": "Bitte warte {retry_after_s} s, bevor du einen neuen Code anforderst.",
+    "fr": "Patientez {retry_after_s} s avant de demander un nouveau code.",
+    "es": "Espera {retry_after_s} s antes de pedir un código nuevo.",
+    "zh": "请在 {retry_after_s} 秒后再获取验证码。"
+  },
+  "srv.error.otp_locked": {
+    "en": "Too many incorrect codes. Try again in {minutes} min.",
+    "de": "Zu viele falsche Codes. Versuche es in {minutes} Min. erneut.",
+    "fr": "Trop de codes incorrects. Réessayez dans {minutes} min.",
+    "es": "Demasiados códigos incorrectos. Inténtalo de nuevo en {minutes} min.",
+    "zh": "验证码错误次数过多，请在 {minutes} 分钟后重试。"
+  },
+  "srv.error.otp_daily_limit": {
+    "en": "You have requested too many codes today. Please try again tomorrow.",
+    "de": "Du hast heute zu viele Codes angefordert. Bitte versuche es morgen erneut.",
+    "fr": "Vous avez demandé trop de codes aujourd'hui. Réessayez demain.",
+    "es": "Has pedido demasiados códigos hoy. Inténtalo de nuevo mañana.",
+    "zh": "今天获取验证码的次数已达上限，请明天再试。"
+  },
+  "srv.error.otp_invalid_or_expired": {
+    "en": "This code is no longer valid. Request a new one.",
+    "de": "Dieser Code ist nicht mehr gültig. Fordere einen neuen an.",
+    "fr": "Ce code n'est plus valide. Demandez-en un nouveau.",
+    "es": "Este código ya no es válido. Pide uno nuevo.",
+    "zh": "验证码已失效，请重新获取。"
+  },
+  "srv.error.otp_incorrect": {
+    "en": "That code is not correct. Attempts left: {attempts_left}.",
+    "de": "Dieser Code ist nicht korrekt. Verbleibende Versuche: {attempts_left}.",
+    "fr": "Ce code est incorrect. Tentatives restantes : {attempts_left}.",
+    "es": "El código no es correcto. Intentos restantes: {attempts_left}.",
+    "zh": "验证码不正确，还可尝试 {attempts_left} 次。"
+  },
+  "srv.error.delivery_failed": {
+    "en": "We could not send the code. Please try again.",
+    "de": "Der Code konnte nicht gesendet werden. Bitte versuche es erneut.",
+    "fr": "Le code n'a pas pu être envoyé. Veuillez réessayer.",
+    "es": "No pudimos enviar el código. Inténtalo de nuevo.",
+    "zh": "验证码发送失败，请重试。"
+  },
+  "srv.error.account_pending_deletion": {
+    "en": "This account is scheduled for deletion. Withdraw the request to keep using it.",
+    "de": "Dieses Konto ist zur Löschung vorgemerkt. Ziehe die Anfrage zurück, um es weiter zu nutzen.",
+    "fr": "Ce compte est en attente de suppression. Annulez la demande pour continuer à l'utiliser.",
+    "es": "Esta cuenta está programada para eliminarse. Retira la solicitud para seguir usándola.",
+    "zh": "该账号已申请注销。撤回申请后可继续使用。"
+  },
+  "srv.error.deletion_not_pending": {
+    "en": "There is no deletion request to withdraw.",
+    "de": "Es gibt keine Löschanfrage, die zurückgezogen werden kann.",
+    "fr": "Il n'y a aucune demande de suppression à annuler.",
+    "es": "No hay ninguna solicitud de eliminación que retirar.",
+    "zh": "没有可撤回的注销申请。"
+  },
+  "srv.error.bind_proof_invalid": {
+    "en": "This device could not be verified. Keep your phone close to the monitor and try again.",
+    "de": "Dieses Gerät konnte nicht verifiziert werden. Halte dein Handy nah an den Monitor und versuche es erneut.",
+    "fr": "Cet appareil n'a pas pu être vérifié. Rapprochez votre téléphone du moniteur et réessayez.",
+    "es": "No se pudo verificar este dispositivo. Acerca el móvil al monitor e inténtalo de nuevo.",
+    "zh": "无法验证该设备。请将手机靠近监测仪后重试。"
+  },
+  "srv.error.device_bound_elsewhere": {
+    "en": "This device is bound to another account. It must be unbound there first.",
+    "de": "Dieses Gerät ist mit einem anderen Konto verknüpft. Es muss dort zuerst getrennt werden.",
+    "fr": "Cet appareil est associé à un autre compte. Il doit d'abord y être dissocié.",
+    "es": "Este dispositivo está vinculado a otra cuenta. Primero hay que desvincularlo allí.",
+    "zh": "该设备已绑定其他账号，需先在原账号解绑。"
+  },
+  "srv.error.device_limit_reached": {
+    "en": "This account already has the maximum number of devices ({limit}). Multi-device support is coming for VIP members.",
+    "de": "Dieses Konto hat bereits die maximale Anzahl an Geräten ({limit}). Mehrere Geräte kommen bald für VIP-Mitglieder.",
+    "fr": "Ce compte a déjà le nombre maximal d'appareils ({limit}). Le multi-appareils arrive pour les membres VIP.",
+    "es": "Esta cuenta ya tiene el número máximo de dispositivos ({limit}). El modo multidispositivo llegará para los miembros VIP.",
+    "zh": "该账号已达到可绑定设备数量上限（{limit} 台），多设备功能即将面向会员开放。"
+  },
+  "srv.error.device_not_bound": {
+    "en": "This device is not bound to an account.",
+    "de": "Dieses Gerät ist mit keinem Konto verknüpft.",
+    "fr": "Cet appareil n'est associé à aucun compte.",
+    "es": "Este dispositivo no está vinculado a ninguna cuenta.",
+    "zh": "该设备尚未绑定账号。"
+  },
+  "srv.error.device_key_invalid": {
+    "en": "The device key is not valid.",
+    "de": "Der Geräteschlüssel ist ungültig.",
+    "fr": "La clé de l'appareil n'est pas valide.",
+    "es": "La clave del dispositivo no es válida.",
+    "zh": "设备密钥无效。"
+  },
+  "srv.error.device_offline": {
+    "en": "The device is offline. A diagnosis needs fresh sensor data.",
+    "de": "Das Gerät ist offline. Für eine Diagnose werden aktuelle Sensordaten benötigt.",
+    "fr": "L'appareil est hors ligne. Un diagnostic nécessite des données récentes du capteur.",
+    "es": "El dispositivo está sin conexión. El diagnóstico necesita datos recientes del sensor.",
+    "zh": "设备已离线，诊断需要最新的传感器数据。"
+  },
+  "srv.error.no_readings": {
+    "en": "There is no sensor data yet. Sync the device and try again.",
+    "de": "Es liegen noch keine Sensordaten vor. Synchronisiere das Gerät und versuche es erneut.",
+    "fr": "Il n'y a pas encore de données du capteur. Synchronisez l'appareil et réessayez.",
+    "es": "Aún no hay datos del sensor. Sincroniza el dispositivo e inténtalo de nuevo.",
+    "zh": "暂无传感器数据，请同步设备后重试。"
+  },
+  "srv.error.diagnosis_quota_exhausted": {
+    "en": "You have used this month's free diagnoses ({limit}). Subscribe for unlimited diagnoses.",
+    "de": "Du hast die kostenlosen Diagnosen dieses Monats ({limit}) verbraucht. Mit einem Abo sind sie unbegrenzt.",
+    "fr": "Vous avez utilisé les diagnostics gratuits de ce mois ({limit}). Abonnez-vous pour des diagnostics illimités.",
+    "es": "Has usado los diagnósticos gratuitos de este mes ({limit}). Suscríbete para tener diagnósticos ilimitados.",
+    "zh": "本月免费诊断次数（{limit} 次）已用完，订阅会员可无限次诊断。"
+  },
+  "srv.error.image_invalid": {
+    "en": "This image could not be read. Use a JPEG or PNG photo.",
+    "de": "Dieses Bild konnte nicht gelesen werden. Verwende ein JPEG- oder PNG-Foto.",
+    "fr": "Cette image n'a pas pu être lue. Utilisez une photo JPEG ou PNG.",
+    "es": "No se pudo leer esta imagen. Usa una foto JPEG o PNG.",
+    "zh": "无法读取该图片，请使用 JPEG 或 PNG 照片。"
+  },
+  "srv.error.storage_unavailable": {
+    "en": "Images cannot be saved right now. Please try again later.",
+    "de": "Bilder können gerade nicht gespeichert werden. Bitte versuche es später erneut.",
+    "fr": "Les images ne peuvent pas être enregistrées pour le moment. Réessayez plus tard.",
+    "es": "Ahora mismo no se pueden guardar imágenes. Inténtalo más tarde.",
+    "zh": "暂时无法保存图片，请稍后重试。"
+  },
+  "srv.email.otp.subject": {
+    "en": "{code} is your plantemoji code",
+    "de": "{code} ist dein plantemoji-Code",
+    "fr": "{code} est votre code plantemoji",
+    "es": "{code} es tu código de plantemoji",
+    "zh": "你的 plantemoji 验证码：{code}"
+  },
+  "srv.email.otp.body": {
+    "en": "Your verification code is {code}.\n\nIt is valid for {minutes} min. If you did not ask for it, you can ignore this message.",
+    "de": "Dein Bestätigungscode lautet {code}.\n\nEr ist {minutes} Min. gültig. Wenn du ihn nicht angefordert hast, kannst du diese Nachricht ignorieren.",
+    "fr": "Votre code de vérification est {code}.\n\nIl est valable {minutes} min. Si vous ne l'avez pas demandé, ignorez ce message.",
+    "es": "Tu código de verificación es {code}.\n\nEs válido durante {minutes} min. Si no lo has pedido, puedes ignorar este mensaje.",
+    "zh": "你的验证码是 {code}。\n\n{minutes} 分钟内有效。如非本人操作，请忽略此邮件。"
+  },
+  "srv.sms.otp": {
+    "en": "plantemoji code: {code}. Valid for {minutes} min.",
+    "de": "plantemoji-Code: {code}. {minutes} Min. gültig.",
+    "fr": "Code plantemoji : {code}. Valable {minutes} min.",
+    "es": "Código de plantemoji: {code}. Válido durante {minutes} min.",
+    "zh": "plantemoji 验证码：{code}，{minutes} 分钟内有效。"
+  },
+  "srv.plant.default_name": {
+    "en": "My plant",
+    "de": "Meine Pflanze",
+    "fr": "Ma plante",
+    "es": "Mi planta",
+    "zh": "我的植物"
+  },
+  "srv.device.default_name": {
+    "en": "My monitor",
+    "de": "Mein Monitor",
+    "fr": "Mon moniteur",
+    "es": "Mi monitor",
+    "zh": "我的监测仪"
+  },
+  "srv.points.reason.first_bind": {
+    "en": "Device binding bonus",
+    "de": "Bonus für die Geräteverknüpfung",
+    "fr": "Bonus d'association de l'appareil",
+    "es": "Bonus por vincular el dispositivo",
+    "zh": "绑定设备奖励"
+  },
+  "srv.points.reason.invite": {
+    "en": "Friend invited",
+    "de": "Freund eingeladen",
+    "fr": "Ami invité",
+    "es": "Amigo invitado",
+    "zh": "邀请好友"
+  },
+  "srv.points.reason.expiry": {
+    "en": "Points expired",
+    "de": "Punkte verfallen",
+    "fr": "Points expirés",
+    "es": "Puntos caducados",
+    "zh": "积分过期"
+  },
+  "srv.points.reason.admin": {
+    "en": "Adjustment by support",
+    "de": "Anpassung durch den Support",
+    "fr": "Ajustement par l'assistance",
+    "es": "Ajuste del servicio de asistencia",
+    "zh": "客服调整"
+  },
+  "srv.points.reason.other": {
+    "en": "Points",
+    "de": "Punkte",
+    "fr": "Points",
+    "es": "Puntos",
+    "zh": "积分"
+  },
+  "srv.mood.happy": {
+    "en": "Happy and healthy",
+    "de": "Glücklich und gesund",
+    "fr": "Heureuse et en bonne santé",
+    "es": "Feliz y saludable",
+    "zh": "健康愉悦"
+  },
+  "srv.mood.thirsty": {
+    "en": "Thirsty",
+    "de": "Durstig",
+    "fr": "Assoiffée",
+    "es": "Tiene sed",
+    "zh": "口渴了"
+  },
+  "srv.mood.drowned": {
+    "en": "Too much water",
+    "de": "Zu viel Wasser",
+    "fr": "Trop d'eau",
+    "es": "Demasiada agua",
+    "zh": "水太多了"
+  },
+  "srv.mood.hot": {
+    "en": "Too hot",
+    "de": "Zu heiß",
+    "fr": "Trop chaud",
+    "es": "Demasiado calor",
+    "zh": "太热了"
+  },
+  "srv.mood.cold": {
+    "en": "Feeling cold",
+    "de": "Es ist kühl",
+    "fr": "Un peu froid",
+    "es": "Tiene frío",
+    "zh": "有点冷"
+  },
+  "srv.mood.frozen": {
+    "en": "Freezing",
+    "de": "Es friert",
+    "fr": "Glacée",
+    "es": "Se está helando",
+    "zh": "冻坏了"
+  },
+  "srv.mood.dry": {
+    "en": "The air is too dry",
+    "de": "Die Luft ist zu trocken",
+    "fr": "L'air est trop sec",
+    "es": "El aire está demasiado seco",
+    "zh": "空气太干"
+  },
+  "srv.mood.stuffy": {
+    "en": "The air is too humid",
+    "de": "Die Luft ist zu feucht",
+    "fr": "L'air est trop humide",
+    "es": "El aire está demasiado húmedo",
+    "zh": "空气太闷"
+  },
+  "srv.mood.doze_off": {
+    "en": "Dozing off",
+    "de": "Döst ein",
+    "fr": "Somnole",
+    "es": "Dormitando",
+    "zh": "打瞌睡"
+  },
+  "srv.mood.hibernation": {
+    "en": "Sleeping",
+    "de": "Schläft",
+    "fr": "Dort",
+    "es": "Durmiendo",
+    "zh": "睡着了"
+  },
+  "srv.mood.no_data": {
+    "en": "Waiting for the first data",
+    "de": "Wartet auf die ersten Daten",
+    "fr": "En attente des premières données",
+    "es": "Esperando los primeros datos",
+    "zh": "等待首次数据"
+  },
+  "srv.mood.offline": {
+    "en": "Offline · showing the last known data",
+    "de": "Offline · zuletzt bekannte Daten",
+    "fr": "Hors ligne · dernières données connues",
+    "es": "Sin conexión · últimos datos conocidos",
+    "zh": "已离线 · 显示最近一次数据"
+  },
+  "srv.metric.temperature.name": {
+    "en": "Temperature",
+    "de": "Temperatur",
+    "fr": "Température",
+    "es": "Temperatura",
+    "zh": "温度"
+  },
+  "srv.metric.humidity.name": {
+    "en": "Air humidity",
+    "de": "Luftfeuchtigkeit",
+    "fr": "Humidité de l'air",
+    "es": "Humedad del aire",
+    "zh": "空气湿度"
+  },
+  "srv.metric.soil_moisture.name": {
+    "en": "Soil moisture",
+    "de": "Bodenfeuchte",
+    "fr": "Humidité du sol",
+    "es": "Humedad del suelo",
+    "zh": "土壤湿度"
+  },
+  "srv.metric.light.name": {
+    "en": "Light",
+    "de": "Licht",
+    "fr": "Lumière",
+    "es": "Luz",
+    "zh": "光照"
+  },
+  "srv.metric.not_measured": {
+    "en": "Not measured",
+    "de": "Nicht gemessen",
+    "fr": "Non mesuré",
+    "es": "No medido",
+    "zh": "未测量"
+  },
+  "srv.metric.no_data": {
+    "en": "No data",
+    "de": "Keine Daten",
+    "fr": "Pas de données",
+    "es": "Sin datos",
+    "zh": "暂无数据"
+  },
+  "srv.metric.temperature.critical_low": {
+    "en": "Too cold",
+    "de": "Zu kalt",
+    "fr": "Trop froid",
+    "es": "Demasiado frío",
+    "zh": "过冷"
+  },
+  "srv.metric.temperature.low": {
+    "en": "Cool",
+    "de": "Kühl",
+    "fr": "Frais",
+    "es": "Fresco",
+    "zh": "偏凉"
+  },
+  "srv.metric.temperature.ideal": {
+    "en": "Good",
+    "de": "Gut",
+    "fr": "Bon",
+    "es": "Bien",
+    "zh": "适宜"
+  },
+  "srv.metric.temperature.high": {
+    "en": "Warm",
+    "de": "Warm",
+    "fr": "Chaud",
+    "es": "Cálido",
+    "zh": "偏热"
+  },
+  "srv.metric.temperature.critical_high": {
+    "en": "Too hot",
+    "de": "Zu heiß",
+    "fr": "Trop chaud",
+    "es": "Demasiado calor",
+    "zh": "过热"
+  },
+  "srv.metric.humidity.critical_low": {
+    "en": "Very dry air",
+    "de": "Sehr trockene Luft",
+    "fr": "Air très sec",
+    "es": "Aire muy seco",
+    "zh": "非常干燥"
+  },
+  "srv.metric.humidity.low": {
+    "en": "Dry air",
+    "de": "Trockene Luft",
+    "fr": "Air sec",
+    "es": "Aire seco",
+    "zh": "偏干"
+  },
+  "srv.metric.humidity.ideal": {
+    "en": "Good",
+    "de": "Gut",
+    "fr": "Bon",
+    "es": "Bien",
+    "zh": "适宜"
+  },
+  "srv.metric.humidity.high": {
+    "en": "Humid",
+    "de": "Feucht",
+    "fr": "Humide",
+    "es": "Húmedo",
+    "zh": "偏湿"
+  },
+  "srv.metric.humidity.critical_high": {
+    "en": "Too humid",
+    "de": "Zu feucht",
+    "fr": "Trop humide",
+    "es": "Demasiado húmedo",
+    "zh": "过于潮湿"
+  },
+  "srv.metric.soil_moisture.critical_low": {
+    "en": "Very dry · water now",
+    "de": "Sehr trocken · jetzt gießen",
+    "fr": "Très sec · arroser maintenant",
+    "es": "Muy seco · riega ahora",
+    "zh": "很干 · 请立即浇水"
+  },
+  "srv.metric.soil_moisture.low": {
+    "en": "Dry · water soon",
+    "de": "Trocken · bald gießen",
+    "fr": "Sec · arroser bientôt",
+    "es": "Seco · riega pronto",
+    "zh": "偏干 · 建议浇水"
+  },
+  "srv.metric.soil_moisture.ideal": {
+    "en": "Good",
+    "de": "Gut",
+    "fr": "Bon",
+    "es": "Bien",
+    "zh": "适宜"
+  },
+  "srv.metric.soil_moisture.high": {
+    "en": "Wet",
+    "de": "Nass",
+    "fr": "Humide",
+    "es": "Húmedo",
+    "zh": "偏湿"
+  },
+  "srv.metric.soil_moisture.critical_high": {
+    "en": "Waterlogged",
+    "de": "Staunass",
+    "fr": "Détrempé",
+    "es": "Encharcado",
+    "zh": "积水"
+  },
+  "srv.dx.verdict.healthy": {
+    "en": "Healthy · keep monitoring",
+    "de": "Gesund · weiter beobachten",
+    "fr": "En bonne santé · continuez la surveillance",
+    "es": "Sano · seguir vigilando",
+    "zh": "健康 · 继续观察"
+  },
+  "srv.dx.verdict.fair": {
+    "en": "Doing fine · small adjustments advised",
+    "de": "In Ordnung · kleine Anpassungen empfohlen",
+    "fr": "Correct · quelques ajustements conseillés",
+    "es": "Va bien · se aconsejan pequeños ajustes",
+    "zh": "状态尚可 · 建议小幅调整"
+  },
+  "srv.dx.verdict.needs_attention": {
+    "en": "Needs attention",
+    "de": "Braucht Aufmerksamkeit",
+    "fr": "Demande de l'attention",
+    "es": "Necesita atención",
+    "zh": "需要关注"
+  },
+  "srv.dx.verdict.at_risk": {
+    "en": "At risk · act now",
+    "de": "Gefährdet · jetzt handeln",
+    "fr": "En danger · agissez maintenant",
+    "es": "En riesgo · actúa ya",
+    "zh": "有风险 · 请尽快处理"
+  },
+  "srv.dx.summary.healthy": {
+    "en": "{plant} is in good shape. Keep your current routine.",
+    "de": "{plant} geht es gut. Behalte deine Routine bei.",
+    "fr": "{plant} se porte bien. Gardez votre routine actuelle.",
+    "es": "{plant} está en buena forma. Mantén tu rutina actual.",
+    "zh": "{plant}状态良好，保持目前的养护方式即可。"
+  },
+  "srv.dx.summary.fair": {
+    "en": "{plant} is doing fine, with a few things to adjust.",
+    "de": "{plant} geht es ordentlich, ein paar Dinge lassen sich verbessern.",
+    "fr": "{plant} va plutôt bien, avec quelques points à ajuster.",
+    "es": "{plant} va bien, con algunos detalles que ajustar.",
+    "zh": "{plant}状态尚可，有几处可以调整。"
+  },
+  "srv.dx.summary.needs_attention": {
+    "en": "{plant} needs some attention this week.",
+    "de": "{plant} braucht diese Woche etwas Aufmerksamkeit.",
+    "fr": "{plant} a besoin d'attention cette semaine.",
+    "es": "{plant} necesita algo de atención esta semana.",
+    "zh": "{plant}本周需要多加照料。"
+  },
+  "srv.dx.summary.at_risk": {
+    "en": "{plant} is under stress. Follow the steps below today.",
+    "de": "{plant} steht unter Stress. Befolge die Schritte unten noch heute.",
+    "fr": "{plant} est en stress. Suivez les étapes ci-dessous dès aujourd'hui.",
+    "es": "{plant} está bajo estrés. Sigue hoy los pasos de abajo.",
+    "zh": "{plant}正处于压力状态，请今天就按以下步骤处理。"
+  },
+  "srv.dx.confidence.low": {
+    "en": "Based on limited data so far (readings: {samples}). Run it again after a day of monitoring for a fuller picture.",
+    "de": "Basierend auf bisher wenigen Daten (Messwerte: {samples}). Wiederhole die Diagnose nach einem Tag Messung für ein vollständigeres Bild.",
+    "fr": "Basé sur peu de données pour l'instant (mesures : {samples}). Relancez-le après une journée de suivi pour un tableau plus complet.",
+    "es": "Basado en pocos datos por ahora (lecturas: {samples}). Repítelo tras un día de seguimiento para tener una imagen más completa.",
+    "zh": "目前数据较少（读数：{samples} 条）。持续监测一天后再次诊断，结果会更全面。"
+  },
+  "srv.dx.dim.temperature.ideal": {
+    "en": "{value_c} — comfortable. It stayed in the ideal range ({ideal_min_c}–{ideal_max_c}) {in_ideal_pct}% of the time.",
+    "de": "{value_c} — angenehm. {in_ideal_pct}% der Zeit lag die Temperatur im Idealbereich ({ideal_min_c}–{ideal_max_c}).",
+    "fr": "{value_c} — confortable. La température est restée dans la plage idéale ({ideal_min_c}–{ideal_max_c}) {in_ideal_pct}% du temps.",
+    "es": "{value_c} — agradable. Se mantuvo en el rango ideal ({ideal_min_c}–{ideal_max_c}) el {in_ideal_pct}% del tiempo.",
+    "zh": "{value_c}，适宜。有 {in_ideal_pct}% 的时间处于理想范围（{ideal_min_c}–{ideal_max_c}）。"
+  },
+  "srv.dx.dim.temperature.low": {
+    "en": "{value_c} is on the cool side. Ideal is {ideal_min_c}–{ideal_max_c}.",
+    "de": "{value_c} ist eher kühl. Ideal sind {ideal_min_c}–{ideal_max_c}.",
+    "fr": "{value_c}, c'est un peu frais. L'idéal est {ideal_min_c}–{ideal_max_c}.",
+    "es": "{value_c} es algo fresco. Lo ideal es {ideal_min_c}–{ideal_max_c}.",
+    "zh": "{value_c}，偏凉。理想范围为 {ideal_min_c}–{ideal_max_c}。"
+  },
+  "srv.dx.dim.temperature.critical_low": {
+    "en": "{value_c} is too cold and can damage the plant. Move it somewhere warmer than {ideal_min_c}.",
+    "de": "{value_c} ist zu kalt und kann der Pflanze schaden. Stelle sie an einen Ort mit mehr als {ideal_min_c}.",
+    "fr": "{value_c}, c'est trop froid et cela peut abîmer la plante. Placez-la dans un endroit à plus de {ideal_min_c}.",
+    "es": "{value_c} es demasiado frío y puede dañar la planta. Llévala a un lugar a más de {ideal_min_c}.",
+    "zh": "{value_c}，过冷，可能冻伤植物。请移到高于 {ideal_min_c} 的地方。"
+  },
+  "srv.dx.dim.temperature.high": {
+    "en": "{value_c} is on the warm side. Ideal is {ideal_min_c}–{ideal_max_c}.",
+    "de": "{value_c} ist eher warm. Ideal sind {ideal_min_c}–{ideal_max_c}.",
+    "fr": "{value_c}, c'est un peu chaud. L'idéal est {ideal_min_c}–{ideal_max_c}.",
+    "es": "{value_c} es algo cálido. Lo ideal es {ideal_min_c}–{ideal_max_c}.",
+    "zh": "{value_c}，偏热。理想范围为 {ideal_min_c}–{ideal_max_c}。"
+  },
+  "srv.dx.dim.temperature.critical_high": {
+    "en": "{value_c} is too hot. Move the plant out of direct heat and keep it below {ideal_max_c}.",
+    "de": "{value_c} ist zu heiß. Stelle die Pflanze aus der direkten Hitze und halte sie unter {ideal_max_c}.",
+    "fr": "{value_c}, c'est trop chaud. Éloignez la plante de la chaleur directe et gardez-la sous {ideal_max_c}.",
+    "es": "{value_c} es demasiado calor. Aleja la planta del calor directo y mantenla por debajo de {ideal_max_c}.",
+    "zh": "{value_c}，过热。请让植物远离热源，保持在 {ideal_max_c} 以下。"
+  },
+  "srv.dx.dim.humidity.ideal": {
+    "en": "{value}% — comfortable for this plant.",
+    "de": "{value}% — angenehm für diese Pflanze.",
+    "fr": "{value}% — confortable pour cette plante.",
+    "es": "{value}% — agradable para esta planta.",
+    "zh": "{value}%，对这株植物很合适。"
+  },
+  "srv.dx.dim.humidity.low": {
+    "en": "{value}% is a bit dry. Misting or a tray of water nearby will help (ideal {ideal_min}–{ideal_max}%).",
+    "de": "{value}% ist etwas trocken. Besprühen oder eine Wasserschale in der Nähe hilft (ideal {ideal_min}–{ideal_max}%).",
+    "fr": "{value}%, c'est un peu sec. Une brumisation ou une coupelle d'eau à proximité aidera (idéal {ideal_min}–{ideal_max}%).",
+    "es": "{value}% es algo seco. Pulverizar o poner una bandeja con agua cerca ayudará (ideal {ideal_min}–{ideal_max}%).",
+    "zh": "{value}%，略干。喷雾或在旁边放一盘水会有帮助（理想 {ideal_min}–{ideal_max}%）。"
+  },
+  "srv.dx.dim.humidity.critical_low": {
+    "en": "{value}% is very dry air. Mist regularly and keep the plant away from heaters.",
+    "de": "{value}% ist sehr trockene Luft. Besprühe die Pflanze regelmäßig und halte sie von Heizungen fern.",
+    "fr": "{value}%, l'air est très sec. Brumisez régulièrement et éloignez la plante des radiateurs.",
+    "es": "{value}% es un aire muy seco. Pulveriza con regularidad y aleja la planta de la calefacción.",
+    "zh": "{value}%，空气非常干燥。请经常喷雾，并让植物远离暖气。"
+  },
+  "srv.dx.dim.humidity.high": {
+    "en": "{value}% is quite humid. Make sure air can circulate.",
+    "de": "{value}% ist recht feucht. Sorge dafür, dass die Luft zirkulieren kann.",
+    "fr": "{value}%, c'est assez humide. Veillez à ce que l'air circule.",
+    "es": "{value}% es bastante húmedo. Asegúrate de que circule el aire.",
+    "zh": "{value}%，偏潮湿。请保持空气流通。"
+  },
+  "srv.dx.dim.humidity.critical_high": {
+    "en": "{value}% is too humid and invites mould. Improve ventilation.",
+    "de": "{value}% ist zu feucht und begünstigt Schimmel. Lüfte besser.",
+    "fr": "{value}%, c'est trop humide et favorise les moisissures. Améliorez l'aération.",
+    "es": "{value}% es demasiado húmedo y favorece el moho. Mejora la ventilación.",
+    "zh": "{value}%，过于潮湿，容易发霉。请加强通风。"
+  },
+  "srv.dx.dim.soil_moisture.ideal": {
+    "en": "{value}% — well watered.",
+    "de": "{value}% — gut gegossen.",
+    "fr": "{value}% — bien arrosé.",
+    "es": "{value}% — bien regada.",
+    "zh": "{value}%，水分充足。"
+  },
+  "srv.dx.dim.soil_moisture.ideal_forecast": {
+    "en": "{value}% — well watered. At the current rate it will need water in about {days} days.",
+    "de": "{value}% — gut gegossen. Beim aktuellen Verlauf braucht sie in etwa {days} Tagen Wasser.",
+    "fr": "{value}% — bien arrosé. Au rythme actuel, il faudra arroser dans environ {days} jours.",
+    "es": "{value}% — bien regada. Al ritmo actual necesitará agua en unos {days} días.",
+    "zh": "{value}%，水分充足。按目前的速度，约 {days} 天后需要浇水。"
+  },
+  "srv.dx.dim.soil_moisture.ideal_forecast_tomorrow": {
+    "en": "{value}% — well watered for now. At the current rate it will need water tomorrow.",
+    "de": "{value}% — im Moment gut gegossen. Beim aktuellen Verlauf braucht sie morgen Wasser.",
+    "fr": "{value}% — bien arrosé pour l'instant. Au rythme actuel, il faudra arroser demain.",
+    "es": "{value}% — bien regada por ahora. Al ritmo actual necesitará agua mañana.",
+    "zh": "{value}%，目前水分充足。按目前的速度，明天需要浇水。"
+  },
+  "srv.dx.dim.soil_moisture.low": {
+    "en": "{value}% — getting dry. Water within a day.",
+    "de": "{value}% — wird trocken. Gieße innerhalb eines Tages.",
+    "fr": "{value}% — le sol s'assèche. Arrosez dans la journée.",
+    "es": "{value}% — se está secando. Riega en el plazo de un día.",
+    "zh": "{value}%，开始变干。请在一天内浇水。"
+  },
+  "srv.dx.dim.soil_moisture.critical_low": {
+    "en": "{value}% — very dry. Water now.",
+    "de": "{value}% — sehr trocken. Jetzt gießen.",
+    "fr": "{value}% — très sec. Arrosez maintenant.",
+    "es": "{value}% — muy seco. Riega ahora.",
+    "zh": "{value}%，非常干。请立即浇水。"
+  },
+  "srv.dx.dim.soil_moisture.high": {
+    "en": "{value}% — wetter than ideal. Skip the next watering.",
+    "de": "{value}% — nasser als ideal. Lass das nächste Gießen aus.",
+    "fr": "{value}% — plus humide que l'idéal. Sautez le prochain arrosage.",
+    "es": "{value}% — más húmedo de lo ideal. Sáltate el próximo riego.",
+    "zh": "{value}%，比理想值偏湿。下次浇水可以跳过。"
+  },
+  "srv.dx.dim.soil_moisture.critical_high": {
+    "en": "{value}% — waterlogged. Let the soil dry out and check the drainage.",
+    "de": "{value}% — staunass. Lass die Erde abtrocknen und prüfe den Wasserabzug.",
+    "fr": "{value}% — détrempé. Laissez le sol sécher et vérifiez le drainage.",
+    "es": "{value}% — encharcado. Deja secar el sustrato y revisa el drenaje.",
+    "zh": "{value}%，积水。请让土壤晾干，并检查排水。"
+  },
+  "srv.dx.dim.light.not_measured": {
+    "en": "This monitor has no light sensor.",
+    "de": "Dieser Monitor hat keinen Lichtsensor.",
+    "fr": "Ce moniteur n'a pas de capteur de lumière.",
+    "es": "Este monitor no tiene sensor de luz.",
+    "zh": "该监测仪没有光照传感器。"
+  },
+  "srv.dx.dim.no_data": {
+    "en": "No readings for this in the last 7 days.",
+    "de": "In den letzten 7 Tagen keine Messwerte dafür.",
+    "fr": "Aucune mesure pour cela ces 7 derniers jours.",
+    "es": "Sin lecturas de esto en los últimos 7 días.",
+    "zh": "最近 7 天没有这项数据。"
+  },
+  "srv.dx.tip.water_now": {
+    "en": "Water thoroughly today, until water runs out of the drainage holes.",
+    "de": "Gieße heute gründlich, bis Wasser aus den Abzugslöchern läuft.",
+    "fr": "Arrosez abondamment aujourd'hui, jusqu'à ce que l'eau s'écoule par les trous de drainage.",
+    "es": "Riega a fondo hoy, hasta que el agua salga por los agujeros de drenaje.",
+    "zh": "今天浇透水，直到水从排水孔流出。"
+  },
+  "srv.dx.tip.water_soon": {
+    "en": "Plan to water in about {days} days.",
+    "de": "Plane das Gießen in etwa {days} Tagen ein.",
+    "fr": "Prévoyez d'arroser dans environ {days} jours.",
+    "es": "Planea regar en unos {days} días.",
+    "zh": "计划在约 {days} 天后浇水。"
+  },
+  "srv.dx.tip.water_tomorrow": {
+    "en": "Plan to water tomorrow.",
+    "de": "Plane das Gießen für morgen ein.",
+    "fr": "Prévoyez d'arroser demain.",
+    "es": "Planea regar mañana.",
+    "zh": "计划明天浇水。"
+  },
+  "srv.dx.tip.skip_watering": {
+    "en": "Hold off watering until the soil drops below {ideal_max}%.",
+    "de": "Warte mit dem Gießen, bis die Bodenfeuchte unter {ideal_max}% fällt.",
+    "fr": "Attendez pour arroser que le sol descende sous {ideal_max}%.",
+    "es": "Espera a regar hasta que el sustrato baje del {ideal_max}%.",
+    "zh": "等土壤湿度降到 {ideal_max}% 以下再浇水。"
+  },
+  "srv.dx.tip.improve_drainage": {
+    "en": "Empty the saucer and check that the pot drains freely.",
+    "de": "Leere den Untersetzer und prüfe, ob der Topf gut abläuft.",
+    "fr": "Videz la soucoupe et vérifiez que le pot draine bien.",
+    "es": "Vacía el plato y comprueba que la maceta drena bien.",
+    "zh": "倒掉托盘里的积水，并检查花盆排水是否通畅。"
+  },
+  "srv.dx.tip.mist": {
+    "en": "Mist the leaves or place a tray of water nearby to raise the humidity.",
+    "de": "Besprühe die Blätter oder stelle eine Wasserschale in die Nähe, um die Luftfeuchtigkeit zu erhöhen.",
+    "fr": "Brumisez les feuilles ou placez une coupelle d'eau à proximité pour augmenter l'humidité.",
+    "es": "Pulveriza las hojas o coloca una bandeja con agua cerca para subir la humedad.",
+    "zh": "给叶面喷雾，或在旁边放一盘水以提高湿度。"
+  },
+  "srv.dx.tip.ventilate": {
+    "en": "Open a window or move the plant to improve the air flow.",
+    "de": "Öffne ein Fenster oder stelle die Pflanze um, damit die Luft besser zirkuliert.",
+    "fr": "Ouvrez une fenêtre ou déplacez la plante pour améliorer la circulation de l'air.",
+    "es": "Abre una ventana o mueve la planta para mejorar la circulación del aire.",
+    "zh": "开窗或挪动植物，改善空气流通。"
+  },
+  "srv.dx.tip.move_warmer": {
+    "en": "Move the plant to a warmer spot, away from cold windows and draughts.",
+    "de": "Stelle die Pflanze an einen wärmeren Ort, weg von kalten Fenstern und Zugluft.",
+    "fr": "Placez la plante dans un endroit plus chaud, loin des fenêtres froides et des courants d'air.",
+    "es": "Lleva la planta a un lugar más cálido, lejos de ventanas frías y corrientes de aire.",
+    "zh": "把植物移到更暖和的位置，远离冷窗和穿堂风。"
+  },
+  "srv.dx.tip.move_cooler": {
+    "en": "Move the plant away from heaters and strong sun.",
+    "de": "Stelle die Pflanze weg von Heizungen und praller Sonne.",
+    "fr": "Éloignez la plante des radiateurs et du plein soleil.",
+    "es": "Aleja la planta de la calefacción y del sol fuerte.",
+    "zh": "让植物远离暖气和强烈日晒。"
+  },
+  "srv.dx.tip.keep_going": {
+    "en": "Everything looks good. Keep your current routine.",
+    "de": "Alles sieht gut aus. Behalte deine Routine bei.",
+    "fr": "Tout va bien. Gardez votre routine actuelle.",
+    "es": "Todo se ve bien. Mantén tu rutina actual.",
+    "zh": "一切良好，保持目前的养护方式。"
+  },
+  "srv.dx.tip.more_data": {
+    "en": "Leave the monitor in place for a few days to get more accurate advice.",
+    "de": "Lass den Monitor ein paar Tage an Ort und Stelle, um genauere Empfehlungen zu erhalten.",
+    "fr": "Laissez le moniteur en place quelques jours pour obtenir des conseils plus précis.",
+    "es": "Deja el monitor colocado unos días para obtener consejos más precisos.",
+    "zh": "让监测仪连续工作几天，可获得更准确的建议。"
+  },
+  "srv.dx.plan.rest": {
+    "en": "Rest — no action needed",
+    "de": "Ruhetag — nichts zu tun",
+    "fr": "Repos — rien à faire",
+    "es": "Descanso — no hace falta hacer nada",
+    "zh": "休息 — 无需操作"
+  },
+  "srv.dx.plan.water": {
+    "en": "Water the plant",
+    "de": "Pflanze gießen",
+    "fr": "Arroser la plante",
+    "es": "Regar la planta",
+    "zh": "给植物浇水"
+  },
+  "srv.dx.plan.check_soil": {
+    "en": "Check the soil with your finger before watering",
+    "de": "Erde vor dem Gießen mit dem Finger prüfen",
+    "fr": "Vérifier le sol avec le doigt avant d'arroser",
+    "es": "Comprobar el sustrato con el dedo antes de regar",
+    "zh": "浇水前用手指检查土壤"
+  },
+  "srv.dx.plan.drain": {
+    "en": "Let the soil dry; empty the saucer",
+    "de": "Erde abtrocknen lassen; Untersetzer leeren",
+    "fr": "Laisser sécher le sol ; vider la soucoupe",
+    "es": "Dejar secar el sustrato; vaciar el plato",
+    "zh": "让土壤晾干，倒掉托盘积水"
+  },
+  "srv.dx.plan.mist": {
+    "en": "Mist the leaves",
+    "de": "Blätter besprühen",
+    "fr": "Brumiser les feuilles",
+    "es": "Pulverizar las hojas",
+    "zh": "给叶面喷雾"
+  },
+  "srv.dx.plan.ventilate": {
+    "en": "Air the room for a few minutes",
+    "de": "Raum ein paar Minuten lüften",
+    "fr": "Aérer la pièce quelques minutes",
+    "es": "Ventilar la habitación unos minutos",
+    "zh": "开窗通风几分钟"
+  },
+  "srv.dx.plan.move_warmer": {
+    "en": "Move to a warmer spot",
+    "de": "An einen wärmeren Ort stellen",
+    "fr": "Déplacer vers un endroit plus chaud",
+    "es": "Mover a un lugar más cálido",
+    "zh": "移到更暖和的位置"
+  },
+  "srv.dx.plan.move_cooler": {
+    "en": "Move to a cooler spot",
+    "de": "An einen kühleren Ort stellen",
+    "fr": "Déplacer vers un endroit plus frais",
+    "es": "Mover a un lugar más fresco",
+    "zh": "移到更凉爽的位置"
+  },
+  "srv.dx.plan.observe": {
+    "en": "Check the leaves for changes",
+    "de": "Blätter auf Veränderungen prüfen",
+    "fr": "Observer les feuilles",
+    "es": "Revisar las hojas por si hay cambios",
+    "zh": "观察叶片变化"
+  },
+  "srv.dx.plan.rerun": {
+    "en": "Run a new diagnosis",
+    "de": "Neue Diagnose starten",
+    "fr": "Lancer un nouveau diagnostic",
+    "es": "Hacer un nuevo diagnóstico",
+    "zh": "重新诊断"
+  },
+  "srv.dx.expert.risk.title": {
+    "en": "Species-specific risk analysis",
+    "de": "Artspezifische Risikoanalyse",
+    "fr": "Analyse des risques propre à l'espèce",
+    "es": "Análisis de riesgos específico de la especie",
+    "zh": "品种专属风险分析"
+  },
+  "srv.dx.expert.risk.species_range": {
+    "en": "{species} prefers {temp_ideal_min_c}–{temp_ideal_max_c}, {rh_ideal_min}–{rh_ideal_max}% air humidity and {soil_ideal_min}–{soil_ideal_max}% soil moisture.",
+    "de": "{species} bevorzugt {temp_ideal_min_c}–{temp_ideal_max_c}, {rh_ideal_min}–{rh_ideal_max}% Luftfeuchtigkeit und {soil_ideal_min}–{soil_ideal_max}% Bodenfeuchte.",
+    "fr": "{species} préfère {temp_ideal_min_c}–{temp_ideal_max_c}, {rh_ideal_min}–{rh_ideal_max}% d'humidité de l'air et {soil_ideal_min}–{soil_ideal_max}% d'humidité du sol.",
+    "es": "{species} prefiere {temp_ideal_min_c}–{temp_ideal_max_c}, {rh_ideal_min}–{rh_ideal_max}% de humedad del aire y {soil_ideal_min}–{soil_ideal_max}% de humedad del suelo.",
+    "zh": "{species}喜欢 {temp_ideal_min_c}–{temp_ideal_max_c} 的温度、{rh_ideal_min}–{rh_ideal_max}% 的空气湿度和 {soil_ideal_min}–{soil_ideal_max}% 的土壤湿度。"
+  },
+  "srv.dx.expert.risk.root_rot": {
+    "en": "Soil stayed above {soil_max}% for about {hours} h this week — a root-rot risk for this species.",
+    "de": "Die Bodenfeuchte lag diese Woche etwa {hours} Std. über {soil_max}% — bei dieser Art droht Wurzelfäule.",
+    "fr": "Le sol est resté au-dessus de {soil_max}% pendant environ {hours} h cette semaine — risque de pourriture des racines pour cette espèce.",
+    "es": "El sustrato estuvo por encima del {soil_max}% unas {hours} h esta semana: riesgo de pudrición de raíces para esta especie.",
+    "zh": "本周土壤湿度约有 {hours} 小时高于 {soil_max}%，该品种有烂根风险。"
+  },
+  "srv.dx.expert.risk.drought_stress": {
+    "en": "Soil stayed below {soil_min}% for about {hours} h this week — prolonged drought stress.",
+    "de": "Die Bodenfeuchte lag diese Woche etwa {hours} Std. unter {soil_min}% — anhaltender Trockenstress.",
+    "fr": "Le sol est resté sous {soil_min}% pendant environ {hours} h cette semaine — stress hydrique prolongé.",
+    "es": "El sustrato estuvo por debajo del {soil_min}% unas {hours} h esta semana: estrés por sequía prolongado.",
+    "zh": "本周土壤湿度约有 {hours} 小时低于 {soil_min}%，属于长时间干旱胁迫。"
+  },
+  "srv.dx.expert.risk.cold_stress": {
+    "en": "Temperature dropped below {temp_min_c} for about {hours} h — cold damage is possible.",
+    "de": "Die Temperatur fiel etwa {hours} Std. unter {temp_min_c} — Kälteschäden sind möglich.",
+    "fr": "La température est descendue sous {temp_min_c} pendant environ {hours} h — des dégâts dus au froid sont possibles.",
+    "es": "La temperatura bajó de {temp_min_c} durante unas {hours} h: puede haber daños por frío.",
+    "zh": "温度约有 {hours} 小时低于 {temp_min_c}，可能出现冻害。"
+  },
+  "srv.dx.expert.risk.heat_stress": {
+    "en": "Temperature rose above {temp_max_c} for about {hours} h — heat stress is possible.",
+    "de": "Die Temperatur stieg etwa {hours} Std. über {temp_max_c} — Hitzestress ist möglich.",
+    "fr": "La température a dépassé {temp_max_c} pendant environ {hours} h — un stress thermique est possible.",
+    "es": "La temperatura superó {temp_max_c} durante unas {hours} h: puede haber estrés por calor.",
+    "zh": "温度约有 {hours} 小时高于 {temp_max_c}，可能出现热害。"
+  },
+  "srv.dx.expert.risk.swing": {
+    "en": "Temperature swung by {swing_dc} within a day; this species prefers steadier conditions.",
+    "de": "Die Temperatur schwankte innerhalb eines Tages um {swing_dc}; diese Art bevorzugt gleichmäßigere Bedingungen.",
+    "fr": "La température a varié de {swing_dc} en une journée ; cette espèce préfère des conditions plus stables.",
+    "es": "La temperatura varió {swing_dc} en un día; esta especie prefiere condiciones más estables.",
+    "zh": "一天内温差达 {swing_dc}，该品种更喜欢稳定的环境。"
+  },
+  "srv.dx.expert.risk.none": {
+    "en": "No species-specific risks detected this week.",
+    "de": "Diese Woche wurden keine artspezifischen Risiken festgestellt.",
+    "fr": "Aucun risque propre à l'espèce détecté cette semaine.",
+    "es": "No se detectaron riesgos específicos de la especie esta semana.",
+    "zh": "本周未发现品种相关风险。"
+  },
+  "srv.dx.expert.seasonal.title": {
+    "en": "Seasonal transition plan",
+    "de": "Plan für den Jahreszeitenwechsel",
+    "fr": "Plan de transition saisonnière",
+    "es": "Plan de transición estacional",
+    "zh": "换季养护计划"
+  },
+  "srv.dx.expert.seasonal.cooling": {
+    "en": "Temperatures are trending down (about {trend_dc} per day). Water less often and move the plant away from cold glass.",
+    "de": "Die Temperaturen sinken (etwa {trend_dc} pro Tag). Gieße seltener und stelle die Pflanze von kalten Scheiben weg.",
+    "fr": "Les températures sont en baisse (environ {trend_dc} par jour). Arrosez moins souvent et éloignez la plante des vitres froides.",
+    "es": "Las temperaturas tienden a bajar (unos {trend_dc} al día). Riega con menos frecuencia y aleja la planta de los cristales fríos.",
+    "zh": "气温呈下降趋势（每天约 {trend_dc}）。减少浇水频率，并让植物远离冰冷的玻璃。"
+  },
+  "srv.dx.expert.seasonal.warming": {
+    "en": "Temperatures are trending up (about {trend_dc} per day). The soil will dry faster; check it more often.",
+    "de": "Die Temperaturen steigen (etwa {trend_dc} pro Tag). Die Erde trocknet schneller; prüfe sie öfter.",
+    "fr": "Les températures sont en hausse (environ {trend_dc} par jour). Le sol séchera plus vite ; vérifiez-le plus souvent.",
+    "es": "Las temperaturas tienden a subir (unos {trend_dc} al día). El sustrato se secará más rápido; revísalo más a menudo.",
+    "zh": "气温呈上升趋势（每天约 {trend_dc}）。土壤会干得更快，请更频繁地检查。"
+  },
+  "srv.dx.expert.seasonal.stable": {
+    "en": "Conditions are stable. No seasonal change is needed yet.",
+    "de": "Die Bedingungen sind stabil. Noch ist keine saisonale Umstellung nötig.",
+    "fr": "Les conditions sont stables. Aucun changement saisonnier n'est encore nécessaire.",
+    "es": "Las condiciones son estables. Aún no hace falta ningún cambio estacional.",
+    "zh": "环境稳定，暂时无需换季调整。"
+  },
+  "srv.dx.expert.fertiliser.title": {
+    "en": "Fertiliser schedule",
+    "de": "Düngeplan",
+    "fr": "Calendrier de fertilisation",
+    "es": "Calendario de abonado",
+    "zh": "施肥计划"
+  },
+  "srv.dx.expert.fertiliser.feed": {
+    "en": "Growing conditions are good: feed with a balanced liquid fertiliser at half strength every {weeks} weeks.",
+    "de": "Die Wachstumsbedingungen sind gut: dünge alle {weeks} Wochen mit einem ausgewogenen Flüssigdünger in halber Dosierung.",
+    "fr": "Les conditions de croissance sont bonnes : apportez un engrais liquide équilibré à demi-dose toutes les {weeks} semaines.",
+    "es": "Las condiciones de crecimiento son buenas: abona con un fertilizante líquido equilibrado a media dosis cada {weeks} semanas.",
+    "zh": "生长条件良好：每 {weeks} 周施一次半量的均衡液体肥。"
+  },
+  "srv.dx.expert.fertiliser.pause": {
+    "en": "Conditions are stressful right now: pause feeding until the plant recovers.",
+    "de": "Die Bedingungen sind gerade belastend: pausiere das Düngen, bis sich die Pflanze erholt hat.",
+    "fr": "Les conditions sont stressantes en ce moment : suspendez la fertilisation jusqu'au rétablissement de la plante.",
+    "es": "Ahora mismo las condiciones son estresantes: deja de abonar hasta que la planta se recupere.",
+    "zh": "当前环境对植物有压力：暂停施肥，等植物恢复后再施。"
+  },
+  "srv.dx.expert.fertiliser.light": {
+    "en": "This species needs little feeding: a diluted cactus fertiliser every {weeks} weeks is enough.",
+    "de": "Diese Art braucht wenig Dünger: ein verdünnter Kakteendünger alle {weeks} Wochen genügt.",
+    "fr": "Cette espèce a besoin de peu d'engrais : un engrais pour cactées dilué toutes les {weeks} semaines suffit.",
+    "es": "Esta especie necesita poco abono: basta con un fertilizante para cactus diluido cada {weeks} semanas.",
+    "zh": "该品种需肥量小：每 {weeks} 周施一次稀释的多肉专用肥即可。"
+  },
+  "srv.species.generic": {
+    "en": "Other / not sure",
+    "de": "Andere / nicht sicher",
+    "fr": "Autre / je ne sais pas",
+    "es": "Otra / no estoy seguro",
+    "zh": "其他 / 不确定"
+  },
+  "srv.species.cactus": {
+    "en": "Cactus",
+    "de": "Kaktus",
+    "fr": "Cactus",
+    "es": "Cactus",
+    "zh": "仙人掌"
+  },
+  "srv.species.aloe_vera": {
+    "en": "Aloe vera",
+    "de": "Aloe vera",
+    "fr": "Aloe vera",
+    "es": "Aloe vera",
+    "zh": "芦荟"
+  },
+  "srv.species.jade_plant": {
+    "en": "Jade plant",
+    "de": "Geldbaum",
+    "fr": "Arbre de jade",
+    "es": "Árbol de jade",
+    "zh": "玉树"
+  },
+  "srv.species.snake_plant": {
+    "en": "Snake plant",
+    "de": "Bogenhanf",
+    "fr": "Langue de belle-mère",
+    "es": "Lengua de suegra",
+    "zh": "虎皮兰"
+  },
+  "srv.species.zz_plant": {
+    "en": "ZZ plant",
+    "de": "Glücksfeder",
+    "fr": "Plante ZZ",
+    "es": "Planta ZZ",
+    "zh": "金钱树"
+  },
+  "srv.species.monstera": {
+    "en": "Monstera",
+    "de": "Monstera",
+    "fr": "Monstera",
+    "es": "Monstera",
+    "zh": "龟背竹"
+  },
+  "srv.species.pothos": {
+    "en": "Pothos",
+    "de": "Efeutute",
+    "fr": "Pothos",
+    "es": "Poto",
+    "zh": "绿萝"
+  },
+  "srv.species.philodendron": {
+    "en": "Philodendron",
+    "de": "Philodendron",
+    "fr": "Philodendron",
+    "es": "Filodendro",
+    "zh": "喜林芋"
+  },
+  "srv.species.rubber_plant": {
+    "en": "Rubber plant",
+    "de": "Gummibaum",
+    "fr": "Caoutchouc",
+    "es": "Árbol del caucho",
+    "zh": "橡皮树"
+  },
+  "srv.species.fiddle_leaf_fig": {
+    "en": "Fiddle-leaf fig",
+    "de": "Geigenfeige",
+    "fr": "Figuier lyre",
+    "es": "Ficus lira",
+    "zh": "琴叶榕"
+  },
+  "srv.species.spider_plant": {
+    "en": "Spider plant",
+    "de": "Grünlilie",
+    "fr": "Plante araignée",
+    "es": "Cinta",
+    "zh": "吊兰"
+  },
+  "srv.species.peace_lily": {
+    "en": "Peace lily",
+    "de": "Einblatt",
+    "fr": "Fleur de lune",
+    "es": "Espatifilo",
+    "zh": "白掌"
+  },
+  "srv.species.african_violet": {
+    "en": "African violet",
+    "de": "Usambaraveilchen",
+    "fr": "Violette africaine",
+    "es": "Violeta africana",
+    "zh": "非洲堇"
+  },
+  "srv.species.orchid": {
+    "en": "Moth orchid",
+    "de": "Schmetterlingsorchidee",
+    "fr": "Orchidée papillon",
+    "es": "Orquídea mariposa",
+    "zh": "蝴蝶兰"
+  },
+  "srv.species.boston_fern": {
+    "en": "Boston fern",
+    "de": "Schwertfarn",
+    "fr": "Fougère de Boston",
+    "es": "Helecho de Boston",
+    "zh": "波士顿蕨"
+  },
+  "srv.species.basil": {
+    "en": "Basil",
+    "de": "Basilikum",
+    "fr": "Basilic",
+    "es": "Albahaca",
+    "zh": "罗勒"
+  },
+  "srv.species.mint": {
+    "en": "Mint",
+    "de": "Minze",
+    "fr": "Menthe",
+    "es": "Menta",
+    "zh": "薄荷"
+  }
+}

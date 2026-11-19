@@ -1,0 +1,541 @@
+//go:build e2e
+
+// Package e2e walks the PRD's key user journeys (section 9) against a running server,
+// over HTTP only, the way the iOS app and the simulator do. Nothing here reaches into the
+// database or the server's packages: sign-in codes, virtual devices, membership grants and
+// the passage of time all go through the developer endpoints under /dev/v1.
+//
+// Run with `make e2e`, which builds the server with developer tools, starts it against a
+// fresh database and points these tests at it. Every response is checked against the
+// OpenAPI contract.
+package e2e
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/testkit"
+)
+
+var (
+	baseURL  = strings.TrimRight(os.Getenv("E2E_BASE_URL"), "/")
+	devToken = os.Getenv("E2E_DEV_TOKEN")
+	contract *testkit.Contract
+)
+
+func TestMain(m *testing.M) {
+	if baseURL == "" || devToken == "" {
+		fmt.Fprintln(os.Stderr, "E2E_BASE_URL and E2E_DEV_TOKEN are not set: run `make e2e`")
+		os.Exit(1)
+	}
+	var err error
+	if contract, err = testkit.NewContract(); err != nil {
+		fmt.Fprintln(os.Stderr, "load contract:", err)
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
+
+// ---- a minimal app client ----------------------------------------------------------------
+
+type client struct {
+	t            *testing.T
+	token        string
+	refreshToken string
+	lang         string
+	installation string
+	email        string
+	userID       uuid.UUID
+}
+
+type response struct {
+	t      *testing.T
+	status int
+	body   []byte
+	what   string
+}
+
+func (c *client) call(method, path string, body any, headers ...string) *response {
+	c.t.Helper()
+	res := c.send(method, path, body, headers...)
+	// What the app does: an expired access token is refreshed once and the call repeated.
+	if res.status == http.StatusUnauthorized && res.code() == "token_expired" && c.refreshToken != "" {
+		var tokens apigen.Tokens
+		c.send(http.MethodPost, "/auth/refresh", map[string]any{"refresh_token": c.refreshToken}).ok(200).into(&tokens)
+		c.token, c.refreshToken = tokens.AccessToken, tokens.RefreshToken
+		res = c.send(method, path, body, headers...)
+	}
+	return res
+}
+
+func (c *client) send(method, path string, body any, headers ...string) *response {
+	c.t.Helper()
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			c.t.Fatal(err)
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequest(method, baseURL+"/api/v1"+path, reader)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	req.Header.Set("Accept-Language", c.lang)
+	req.Header.Set("X-Installation-Id", c.installation)
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		c.t.Fatalf("%s %s: %v", method, path, err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	what := method + " " + path
+	if err := contract.Check(req, res.StatusCode, res.Header, raw); err != nil {
+		c.t.Fatalf("%s (status %d): %v\nbody: %.600s", what, res.StatusCode, err, raw)
+	}
+	return &response{t: c.t, status: res.StatusCode, body: raw, what: what}
+}
+
+func (r *response) ok(status int) *response {
+	r.t.Helper()
+	if r.status != status {
+		r.t.Fatalf("%s: status %d, want %d\nbody: %.600s", r.what, r.status, status, r.body)
+	}
+	return r
+}
+
+func (r *response) into(v any) *response {
+	r.t.Helper()
+	if err := json.Unmarshal(r.body, v); err != nil {
+		r.t.Fatalf("%s: %v\nbody: %.600s", r.what, err, r.body)
+	}
+	return r
+}
+
+func (r *response) code() string {
+	var env apigen.Error
+	if r.status < 400 || json.Unmarshal(r.body, &env) != nil {
+		return ""
+	}
+	return env.Code
+}
+
+func (r *response) fails(status int, code string) apigen.Error {
+	r.t.Helper()
+	var env apigen.Error
+	if r.status != status || json.Unmarshal(r.body, &env) != nil || env.Code != code {
+		r.t.Fatalf("%s: got %d %s, want %d %s\nbody: %.600s", r.what, r.status, env.Code, status, code, r.body)
+	}
+	return env
+}
+
+// ---- developer endpoints -----------------------------------------------------------------
+
+func dev(t *testing.T, method, path string, body any) map[string]any {
+	t.Helper()
+	var reader io.Reader
+	if body != nil {
+		raw, _ := json.Marshal(body)
+		reader = bytes.NewReader(raw)
+	}
+	req, _ := http.NewRequest(method, baseURL+"/dev/v1"+path, reader)
+	req.Header.Set("X-Dev-Token", devToken)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("dev %s %s: %v", method, path, err)
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(res.Body)
+	if res.StatusCode != http.StatusOK {
+		t.Fatalf("dev %s %s: status %d: %.400s", method, path, res.StatusCode, raw)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatalf("dev %s %s: %v", method, path, err)
+	}
+	return out
+}
+
+func serverNow(t *testing.T) time.Time {
+	t.Helper()
+	at, err := time.Parse(time.RFC3339, dev(t, http.MethodGet, "/state", nil)["server_time"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
+// advance moves the server's business clock forward.
+func advance(t *testing.T, d time.Duration) {
+	t.Helper()
+	dev(t, http.MethodPost, "/clock/advance", map[string]any{"seconds": int(d.Seconds())})
+}
+
+func sweep(t *testing.T, name string) string {
+	t.Helper()
+	return dev(t, http.MethodPost, "/sweeps/"+name+"/run", nil)["summary"].(string)
+}
+
+type virtualDevice struct {
+	serial, claimCode, ingestKey string
+}
+
+func newDevice(t *testing.T) virtualDevice {
+	t.Helper()
+	item := dev(t, http.MethodPost, "/devices", map[string]any{})["items"].([]any)[0].(map[string]any)
+	return virtualDevice{serial: item["serial"].(string), claimCode: item["claim_code"].(string), ingestKey: item["ingest_key"].(string)}
+}
+
+// ---- flows shared by the tests -----------------------------------------------------------
+
+func newClient(t *testing.T) *client {
+	return &client{t: t, lang: "en", installation: uuid.NewString()}
+}
+
+// signIn requests a code, reads it the way a tester would (from the developer outbox
+// instead of a mailbox) and verifies it.
+func (c *client) signIn(email string) apigen.Session {
+	c.t.Helper()
+	var challenge apigen.CodeChallenge
+	c.call(http.MethodPost, "/auth/code", map[string]any{"channel": "email", "identifier": email}).ok(200).into(&challenge)
+	items := dev(c.t, http.MethodGet, "/outbox?to="+email, nil)["items"].([]any)
+	if len(items) == 0 {
+		c.t.Fatalf("no code was sent to %s", email)
+	}
+	code := items[0].(map[string]any)["code"].(string)
+	var session apigen.Session
+	c.call(http.MethodPost, "/auth/verify", map[string]any{"challenge_id": challenge.ChallengeId, "code": code}).ok(200).into(&session)
+	c.token, c.refreshToken = session.Tokens.AccessToken, session.Tokens.RefreshToken
+	c.email, c.userID = email, session.User.Id
+	return session
+}
+
+func freshEmail() string { return "e2e-" + uuid.NewString()[:13] + "@example.test" }
+
+func (c *client) bind(d virtualDevice) apigen.BindResult {
+	c.t.Helper()
+	var res apigen.BindResult
+	c.call(http.MethodPost, "/devices", map[string]any{"serial": d.serial, "claim_code": d.claimCode}).ok(200).into(&res)
+	return res
+}
+
+func reading(at time.Time, temp, hum, soil float64) map[string]any {
+	return map[string]any{"measured_at": at.Format(time.RFC3339), "temperature_c": temp, "humidity_pct": hum, "soil_moisture_pct": soil}
+}
+
+func (c *client) upload(deviceID uuid.UUID, readings ...map[string]any) apigen.ReadingsUploadResult {
+	c.t.Helper()
+	var res apigen.ReadingsUploadResult
+	c.call(http.MethodPost, "/devices/"+deviceID.String()+"/readings", map[string]any{
+		"readings": readings, "device": map[string]any{"battery_pct": 86, "rssi_dbm": -58, "firmware_version": "2.1.4"},
+	}).ok(200).into(&res)
+	return res
+}
+
+func (c *client) home() apigen.Home {
+	c.t.Helper()
+	var h apigen.Home
+	c.call(http.MethodGet, "/home", nil).ok(200).into(&h)
+	return h
+}
+
+func (c *client) diagnose(plantID uuid.UUID) *response {
+	c.t.Helper()
+	return c.call(http.MethodPost, "/diagnoses", map[string]any{"plant_id": plantID}, "Idempotency-Key", uuid.NewString())
+}
+
+// owner is a signed-in account with a bound device that has just reported.
+func owner(t *testing.T) (*client, apigen.BindResult, virtualDevice) {
+	t.Helper()
+	c := newClient(t)
+	c.signIn(freshEmail())
+	d := newDevice(t)
+	b := c.bind(d)
+	c.upload(b.Device.Id, reading(serverNow(t), 23, 55, 45))
+	return c, b, d
+}
+
+// ---- PRD section 9 -----------------------------------------------------------------------
+
+// Acceptance 1: fresh installation -> onboarding -> bind device -> +100 points -> data on
+// the home screen.
+func TestFreshInstallToHome(t *testing.T) {
+	c := newClient(t)
+
+	// Before sign-in: configuration, languages, texts, and the install registers itself.
+	var cfg apigen.AppConfig
+	c.call(http.MethodGet, "/app/config", nil).ok(200).into(&cfg)
+	if len(cfg.Locales) != 5 || !cfg.Auth.Email || cfg.Limits.FreeDiagnosesPerMonth != 5 {
+		t.Fatalf("app config = %+v", cfg)
+	}
+	c.call(http.MethodPut, "/installations/"+c.installation, map[string]any{"platform": "ios", "locale": "en-GB", "timezone": "Europe/London", "app_version": "1.0.0"}).ok(200)
+
+	// Registration happens inside the bind flow: code by e-mail, resend only after 60 s.
+	email := freshEmail()
+	session := c.signIn(email)
+	if !session.IsNewUser || session.User.Timezone != "Europe/London" {
+		t.Fatalf("session = %+v", session.User)
+	}
+	c.call(http.MethodPost, "/auth/code", map[string]any{"channel": "email", "identifier": email}).fails(429, "otp_cooldown")
+
+	// No device yet: the Monitor tab shows onboarding.
+	if h := c.home(); h.BindingState != "unbound" {
+		t.Fatalf("home before binding: %s", h.BindingState)
+	}
+
+	// The monitor is found over Bluetooth (here: created by the Device Lab) and bound.
+	d := newDevice(t)
+	c.call(http.MethodPost, "/devices", map[string]any{"serial": d.serial, "claim_code": "not-the-code"}).fails(403, "bind_proof_invalid")
+	b := c.bind(d)
+	if b.PointsAwarded != 100 || b.PointsBalance != 100 || b.AlreadyBound {
+		t.Fatalf("bind = %+v", b)
+	}
+	if again := c.bind(d); !again.AlreadyBound || again.PointsAwarded != 0 {
+		t.Errorf("second bind = %+v", again)
+	}
+
+	// The first sync shows up on the home screen with a status.
+	now := serverNow(t)
+	if res := c.upload(b.Device.Id, reading(now, 24.1, 45, 38)); res.Accepted != 1 {
+		t.Fatalf("upload = %+v", res)
+	}
+	h := c.home()
+	if h.BindingState != "bound" || h.LatestReading == nil || *h.LatestReading.TemperatureC != 24.1 ||
+		h.Device == nil || !h.Device.Online || h.Mood == nil || h.Mood.Code != "happy" || len(h.Metrics) != 3 || h.PointsBalance != 100 {
+		t.Fatalf("home = %+v", h)
+	}
+	if h.DiagnosisQuota.Remaining != 5 {
+		t.Errorf("allowance = %+v", h.DiagnosisQuota)
+	}
+
+	// The same reading arriving again, this time from the device itself, is a duplicate.
+	var direct apigen.ReadingsUploadResult
+	newClient(t).call(http.MethodPost, "/ingest/devices/"+d.serial+"/readings",
+		map[string]any{"readings": []any{reading(now, 24.1, 45, 38)}}, "X-Device-Key", d.ingestKey).ok(200).into(&direct)
+	if direct.Accepted != 0 || direct.Duplicates != 1 {
+		t.Errorf("direct upload of the same sample = %+v", direct)
+	}
+
+	// A device belongs to one account at a time.
+	other := newClient(t)
+	other.signIn(freshEmail())
+	other.call(http.MethodPost, "/devices", map[string]any{"serial": d.serial, "claim_code": d.claimCode}).fails(409, "device_bound_elsewhere")
+
+	// History and device management are reachable from home.
+	var hist apigen.History
+	c.call(http.MethodGet, "/plants/"+b.Plant.Id.String()+"/history?range=24h", nil).ok(200).into(&hist)
+	if hist.Stats.Samples != 1 {
+		t.Errorf("history samples = %d", hist.Stats.Samples)
+	}
+	var renamed apigen.Device
+	c.call(http.MethodPatch, "/devices/"+b.Device.Id.String(), map[string]any{"name": "Living Room Monitor", "report_interval_min": 30}).ok(200).into(&renamed)
+	if renamed.Name != "Living Room Monitor" || renamed.ReportIntervalMin != 30 {
+		t.Errorf("renamed device = %+v", renamed)
+	}
+}
+
+// Acceptance 2: a free user's sixth diagnosis is blocked; membership unlocks at once.
+// (Until the Apple subscription milestone a developer grant stands in for the purchase.)
+func TestSixthDiagnosisBlockedThenVIP(t *testing.T) {
+	c, b, _ := owner(t)
+
+	var first apigen.Diagnosis
+	for i := 0; i < 5; i++ {
+		var d apigen.Diagnosis
+		c.diagnose(b.Plant.Id).ok(200).into(&d)
+		if !d.Expert.Locked || !d.Charged {
+			t.Fatalf("free diagnosis %d = locked %v charged %v", i+1, d.Expert.Locked, d.Charged)
+		}
+		if i == 0 {
+			first = d
+		}
+	}
+	env := c.diagnose(b.Plant.Id).fails(402, "diagnosis_quota_exhausted")
+	if env.Params == nil || (*env.Params)["limit"] != float64(5) || (*env.Params)["resets_at"] == nil {
+		t.Errorf("quota error = %+v", env.Params)
+	}
+	if h := c.home(); h.DiagnosisQuota.Remaining != 0 || h.DiagnosisQuota.Used != 5 {
+		t.Errorf("allowance on home = %+v", h.DiagnosisQuota)
+	}
+
+	dev(t, http.MethodPost, "/entitlements", map[string]any{"user_id": c.userID, "days": 30})
+
+	var vip apigen.Diagnosis
+	c.diagnose(b.Plant.Id).ok(200).into(&vip)
+	if vip.Expert.Locked || len(vip.Expert.Sections) != 3 || vip.Charged {
+		t.Fatalf("VIP diagnosis = %+v", vip.Expert)
+	}
+	var unlocked apigen.Diagnosis
+	c.call(http.MethodGet, "/diagnoses/"+first.Id.String(), nil).ok(200).into(&unlocked)
+	if unlocked.Expert.Locked {
+		t.Error("a report made before subscribing stayed locked")
+	}
+	if h := c.home(); !h.Membership.IsVip || !h.DiagnosisQuota.Unlimited {
+		t.Errorf("home membership = %+v quota = %+v", h.Membership, h.DiagnosisQuota)
+	}
+
+	// Membership taken away: blocked again, immediately.
+	dev(t, http.MethodDelete, "/entitlements?user_id="+c.userID.String(), nil)
+	c.diagnose(b.Plant.Id).fails(402, "diagnosis_quota_exhausted")
+}
+
+// Acceptance 6: all five languages, no missing keys, English as the fallback.
+func TestFiveLanguagesWithEnglishFallback(t *testing.T) {
+	c, b, _ := owner(t)
+
+	var locales apigen.LocaleList
+	c.call(http.MethodGet, "/i18n/locales", nil).ok(200).into(&locales)
+	if len(locales.Items) != 5 || locales.Items[0].Code != "en" {
+		t.Fatalf("locales = %+v", locales.Items)
+	}
+	bundles := map[string]apigen.Bundle{}
+	for _, l := range locales.Items {
+		var bundle apigen.Bundle
+		c.call(http.MethodGet, "/i18n/bundles/"+l.Code, nil).ok(200).into(&bundle)
+		bundles[l.Code] = bundle
+	}
+	for code, bundle := range bundles {
+		if len(bundle.Messages) != len(bundles["en"].Messages) {
+			t.Errorf("%s has %d keys, English has %d", code, len(bundle.Messages), len(bundles["en"].Messages))
+		}
+		for key := range bundles["en"].Messages {
+			if bundle.Messages[key] == "" {
+				t.Errorf("%s: key %q is empty or missing", code, key)
+			}
+		}
+	}
+	if bundles["de"].Messages["g_save"] == bundles["en"].Messages["g_save"] {
+		t.Error("German g_save equals the English text")
+	}
+
+	// Operations removes a German text: the bundle carries the English one, and its version changes.
+	dev(t, http.MethodDelete, "/i18n/de/g_save", nil)
+	var german apigen.Bundle
+	c.call(http.MethodGet, "/i18n/bundles/de", nil).ok(200).into(&german)
+	if german.Messages["g_save"] != bundles["en"].Messages["g_save"] || german.Version == bundles["de"].Version {
+		t.Errorf("fallback: g_save=%q, version changed=%v", german.Messages["g_save"], german.Version != bundles["de"].Version)
+	}
+	// ... and edits it back, the way the admin console will.
+	dev(t, http.MethodPut, "/i18n/de/g_save", map[string]any{"value": bundles["de"].Messages["g_save"]})
+
+	// Switching the language applies to server-made text at once: errors, statuses, reports.
+	var report apigen.Diagnosis
+	c.diagnose(b.Plant.Id).ok(200).into(&report)
+	texts := map[string]string{}
+	for _, lang := range []string{"en", "de", "fr", "es", "zh"} {
+		c.lang = lang
+		var d apigen.Diagnosis
+		c.call(http.MethodGet, "/diagnoses/"+report.Id.String(), nil).ok(200).into(&d)
+		texts[lang] = d.VerdictText + "|" + d.Dimensions[0].Name + "|" + c.home().Mood.Title
+		if strings.Contains(texts[lang], "srv.") {
+			t.Errorf("%s: an untranslated key leaked: %s", lang, texts[lang])
+		}
+	}
+	for _, lang := range []string{"de", "fr", "es", "zh"} {
+		if texts[lang] == texts["en"] {
+			t.Errorf("%s texts equal the English ones: %s", lang, texts[lang])
+		}
+	}
+	// The preference is stored with the account as well.
+	c.lang = "fr"
+	var me apigen.Me
+	c.call(http.MethodPatch, "/me", map[string]any{"language": "fr"}).ok(200).into(&me)
+	if me.User.Language != "fr" {
+		t.Errorf("account language = %s", me.User.Language)
+	}
+}
+
+// Acceptance 7 (data part): after unbinding a device or deleting an account, the data is gone.
+func TestUnbindAndDeleteAccountClearData(t *testing.T) {
+	c, b, d := owner(t)
+	plant := "/plants/" + b.Plant.Id.String()
+	c.diagnose(b.Plant.Id).ok(200)
+
+	c.call(http.MethodDelete, "/devices/"+b.Device.Id.String(), nil).ok(204)
+	if h := c.home(); h.BindingState != "unbound" || h.LatestReading != nil || h.LatestDiagnosis != nil {
+		t.Fatalf("home after unbinding = %+v", h)
+	}
+	c.call(http.MethodGet, plant+"/history?range=24h", nil).fails(404, "not_found")
+	c.call(http.MethodGet, plant+"/readings", nil).fails(404, "not_found")
+	var reports apigen.DiagnosisPage
+	c.call(http.MethodGet, "/diagnoses", nil).ok(200).into(&reports)
+	if len(reports.Items) != 0 {
+		t.Errorf("%d reports still listed", len(reports.Items))
+	}
+
+	// The retention period passes and the sweep runs: binding again starts from nothing.
+	retention := int(dev(t, http.MethodGet, "/state", nil)["unbind_retention_days"].(float64))
+	advance(t, time.Duration(retention+1)*24*time.Hour)
+	if got := sweep(t, "purge_plants"); got == "plants=0" {
+		t.Errorf("purge_plants removed nothing: %s", got)
+	}
+	again := c.bind(d)
+	if again.Plant.Id == b.Plant.Id || again.PointsAwarded != 0 {
+		t.Errorf("after the purge: same plant %v, points %d", again.Plant.Id == b.Plant.Id, again.PointsAwarded)
+	}
+	var page apigen.ReadingPage
+	c.call(http.MethodGet, "/plants/"+again.Plant.Id.String()+"/readings", nil).ok(200).into(&page)
+	if len(page.Items) != 0 {
+		t.Errorf("%d readings came back after the purge", len(page.Items))
+	}
+
+	// Account deletion: sessions end at once, the device is free for the next owner.
+	var status apigen.DeletionStatus
+	c.call(http.MethodPost, "/me/deletion", nil).ok(200).into(&status)
+	stale := *c
+	stale.refreshToken = ""
+	stale.call(http.MethodGet, "/home", nil).fails(401, "session_revoked")
+	next := newClient(t)
+	next.signIn(freshEmail())
+	if res := next.bind(d); res.PointsAwarded != 0 { // the monitor has already earned its bonus
+		t.Errorf("next owner got %d points for a used monitor", res.PointsAwarded)
+	}
+
+	// Within seven days the owner can sign in and withdraw ...
+	advance(t, 61*time.Second)
+	back := newClient(t)
+	if s := back.signIn(c.email); s.IsNewUser || s.User.Status != "pending_deletion" || s.User.Deletion == nil {
+		t.Fatalf("sign-in during the window = %+v", s.User)
+	}
+	back.call(http.MethodGet, "/home", nil).fails(403, "account_pending_deletion")
+	back.call(http.MethodDelete, "/me/deletion", nil).ok(200)
+	if h := back.home(); h.PointsBalance != 100 {
+		t.Errorf("points after withdrawing = %d", h.PointsBalance)
+	}
+
+	// ... or leave it: after the window the account is erased and the address is free.
+	back.call(http.MethodPost, "/me/deletion", nil).ok(200)
+	grace := int(dev(t, http.MethodGet, "/state", nil)["deletion_grace_days"].(float64))
+	advance(t, time.Duration(grace)*24*time.Hour+time.Minute)
+	if got := sweep(t, "purge_accounts"); got == "accounts=0" {
+		t.Errorf("purge_accounts erased nothing: %s", got)
+	}
+	fresh := newClient(t)
+	session := fresh.signIn(c.email)
+	if !session.IsNewUser || session.User.Id == c.userID {
+		t.Errorf("after the purge the address did not start a new account: new=%v", session.IsNewUser)
+	}
+	if h := fresh.home(); h.PointsBalance != 0 || h.BindingState != "unbound" {
+		t.Errorf("the new account inherited something: %+v", h)
+	}
+}

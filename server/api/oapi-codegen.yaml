@@ -1,0 +1,14 @@
+# oapi-codegen v2 configuration. Run through `make gen-go`.
+package: apigen
+output: internal/apigen/api.gen.go
+generate:
+  std-http-server: true
+  strict-server: true
+  models: true
+  embedded-spec: true
+output-options:
+  # JSON numbers are float64 end to end (the documented default for `number` is float32).
+  type-mapping:
+    number:
+      default:
+        type: float64

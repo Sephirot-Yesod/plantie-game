@@ -1,0 +1,555 @@
+{
+  "app_dx_left": {
+    "en": "{count} left this month",
+    "de": "Noch {count} in diesem Monat",
+    "fr": "{count} restants ce mois-ci",
+    "es": "Quedan {count} este mes",
+    "zh": "本月剩余 {count} 次"
+  },
+  "app_dx_unlimited": {
+    "en": "Unlimited · VIP",
+    "de": "Unbegrenzt · VIP",
+    "fr": "Illimité · VIP",
+    "es": "Ilimitado · VIP",
+    "zh": "无限次 · 会员"
+  },
+  "app_points": {
+    "en": "🌟 {points} pts",
+    "de": "🌟 {points} Pkt.",
+    "fr": "🌟 {points} pts",
+    "es": "🌟 {points} pts",
+    "zh": "🌟 {points} 积分"
+  },
+  "app_bound": {
+    "en": "✅ Bound · {name}",
+    "de": "✅ Verbunden · {name}",
+    "fr": "✅ Associé · {name}",
+    "es": "✅ Vinculado · {name}",
+    "zh": "✅ 已绑定 · {name}"
+  },
+  "app_bind_points": {
+    "en": "+{points} points credited",
+    "de": "+{points} Punkte gutgeschrieben",
+    "fr": "+{points} points crédités",
+    "es": "+{points} puntos acreditados",
+    "zh": "+{points} 积分已到账"
+  },
+  "app_bind_no_points": {
+    "en": "Device connected",
+    "de": "Gerät verbunden",
+    "fr": "Appareil connecté",
+    "es": "Dispositivo conectado",
+    "zh": "设备已连接"
+  },
+  "app_connected": {
+    "en": "{name} connected",
+    "de": "{name} verbunden",
+    "fr": "{name} connecté",
+    "es": "{name} conectado",
+    "zh": "{name} 已连接"
+  },
+  "app_offline": {
+    "en": "Offline",
+    "de": "Offline",
+    "fr": "Hors ligne",
+    "es": "Sin conexión",
+    "zh": "离线"
+  },
+  "app_battery": {
+    "en": "{pct}% battery",
+    "de": "{pct}% Akku",
+    "fr": "{pct}% de batterie",
+    "es": "{pct}% de batería",
+    "zh": "电量 {pct}%"
+  },
+  "app_signal_strong": {
+    "en": "Strong",
+    "de": "Stark",
+    "fr": "Fort",
+    "es": "Fuerte",
+    "zh": "强"
+  },
+  "app_signal_medium": {
+    "en": "Medium",
+    "de": "Mittel",
+    "fr": "Moyen",
+    "es": "Media",
+    "zh": "中"
+  },
+  "app_signal_weak": {
+    "en": "Weak",
+    "de": "Schwach",
+    "fr": "Faible",
+    "es": "Débil",
+    "zh": "弱"
+  },
+  "app_signal_unknown": {
+    "en": "Unknown",
+    "de": "Unbekannt",
+    "fr": "Inconnu",
+    "es": "Desconocida",
+    "zh": "未知"
+  },
+  "app_interval": {
+    "en": "Every {minutes} min",
+    "de": "Alle {minutes} Min.",
+    "fr": "Toutes les {minutes} min",
+    "es": "Cada {minutes} min",
+    "zh": "每 {minutes} 分钟"
+  },
+  "app_watering_daily": {
+    "en": "Daily {time}",
+    "de": "Täglich {time}",
+    "fr": "Chaque jour à {time}",
+    "es": "Cada día a las {time}",
+    "zh": "每天 {time}"
+  },
+  "app_watering_off": {
+    "en": "Off",
+    "de": "Aus",
+    "fr": "Désactivé",
+    "es": "Desactivado",
+    "zh": "已关闭"
+  },
+  "app_humidity_l": {
+    "en": "Air Humidity",
+    "de": "Luftfeuchtigkeit",
+    "fr": "Humidité de l'air",
+    "es": "Humedad del aire",
+    "zh": "空气湿度"
+  },
+  "app_no_data": {
+    "en": "No data yet",
+    "de": "Noch keine Daten",
+    "fr": "Pas encore de données",
+    "es": "Aún no hay datos",
+    "zh": "暂无数据"
+  },
+  "app_stats_avg": {
+    "en": "Avg",
+    "de": "Ø",
+    "fr": "Moy.",
+    "es": "Media",
+    "zh": "平均"
+  },
+  "app_stats_min": {
+    "en": "Min",
+    "de": "Min",
+    "fr": "Min",
+    "es": "Mín",
+    "zh": "最低"
+  },
+  "app_stats_max": {
+    "en": "Max",
+    "de": "Max",
+    "fr": "Max",
+    "es": "Máx",
+    "zh": "最高"
+  },
+  "app_signin": {
+    "en": "Sign In",
+    "de": "Anmelden",
+    "fr": "Se connecter",
+    "es": "Iniciar sesión",
+    "zh": "登录"
+  },
+  "app_signin_have_account": {
+    "en": "Already have an account? Sign in",
+    "de": "Schon ein Konto? Anmelden",
+    "fr": "Déjà un compte ? Se connecter",
+    "es": "¿Ya tienes cuenta? Inicia sesión",
+    "zh": "已有账号？登录"
+  },
+  "app_email_l": {
+    "en": "Email",
+    "de": "E-Mail",
+    "fr": "E-mail",
+    "es": "Correo",
+    "zh": "邮箱"
+  },
+  "app_resend_in": {
+    "en": "Resend in {seconds}s",
+    "de": "Erneut senden in {seconds}s",
+    "fr": "Renvoyer dans {seconds}s",
+    "es": "Reenviar en {seconds}s",
+    "zh": "{seconds} 秒后重发"
+  },
+  "app_dx_generate": {
+    "en": "Generate diagnosis",
+    "de": "Diagnose erstellen",
+    "fr": "Lancer le diagnostic",
+    "es": "Generar diagnóstico",
+    "zh": "生成诊断"
+  },
+  "app_dx_none": {
+    "en": "No diagnosis yet. Generate your first report.",
+    "de": "Noch keine Diagnose. Erstelle deinen ersten Bericht.",
+    "fr": "Pas encore de diagnostic. Lancez votre premier rapport.",
+    "es": "Aún no hay diagnósticos. Genera tu primer informe.",
+    "zh": "还没有诊断记录，生成第一份报告吧。"
+  },
+  "app_dx_quota_title": {
+    "en": "Free diagnoses used up",
+    "de": "Kostenlose Diagnosen aufgebraucht",
+    "fr": "Diagnostics gratuits épuisés",
+    "es": "Diagnósticos gratuitos agotados",
+    "zh": "免费诊断次数已用完"
+  },
+  "app_expert_locked": {
+    "en": "Species-specific risk analysis, a seasonal transition plan and a fertiliser schedule are part of the expert layer.",
+    "de": "Artspezifische Risikoanalyse, Plan für den Jahreszeitenwechsel und Düngeplan gehören zur Expertenebene.",
+    "fr": "L'analyse des risques par espèce, le plan de transition saisonnière et le calendrier de fertilisation font partie du niveau expert.",
+    "es": "El análisis de riesgos por especie, el plan de transición estacional y el calendario de abonado pertenecen al nivel experto.",
+    "zh": "品种专属风险分析、换季养护计划和施肥计划属于专家诊断内容。"
+  },
+  "app_day": {
+    "en": "Day {day}",
+    "de": "Tag {day}",
+    "fr": "Jour {day}",
+    "es": "Día {day}",
+    "zh": "第 {day} 天"
+  },
+  "app_plan_free": {
+    "en": "Free",
+    "de": "Kostenlos",
+    "fr": "Gratuit",
+    "es": "Gratis",
+    "zh": "免费版"
+  },
+  "app_plan_vip": {
+    "en": "👑 VIP",
+    "de": "👑 VIP",
+    "fr": "👑 VIP",
+    "es": "👑 VIP",
+    "zh": "👑 会员"
+  },
+  "app_plant_name_l": {
+    "en": "Plant name",
+    "de": "Name der Pflanze",
+    "fr": "Nom de la plante",
+    "es": "Nombre de la planta",
+    "zh": "植物名称"
+  },
+  "app_plant_location_l": {
+    "en": "Location",
+    "de": "Standort",
+    "fr": "Emplacement",
+    "es": "Ubicación",
+    "zh": "摆放位置"
+  },
+  "app_plant_species_l": {
+    "en": "Plant type",
+    "de": "Pflanzenart",
+    "fr": "Type de plante",
+    "es": "Tipo de planta",
+    "zh": "植物种类"
+  },
+  "app_plant_edit": {
+    "en": "Edit plant",
+    "de": "Pflanze bearbeiten",
+    "fr": "Modifier la plante",
+    "es": "Editar planta",
+    "zh": "编辑植物"
+  },
+  "app_unbind_confirm": {
+    "en": "Unbind this device? Its plant data will no longer be visible.",
+    "de": "Dieses Gerät trennen? Die Pflanzendaten sind dann nicht mehr sichtbar.",
+    "fr": "Dissocier cet appareil ? Les données de la plante ne seront plus visibles.",
+    "es": "¿Desvincular este dispositivo? Los datos de la planta dejarán de verse.",
+    "zh": "确定解绑该设备？解绑后将看不到植物数据。"
+  },
+  "app_unbound": {
+    "en": "Device unbound",
+    "de": "Gerät getrennt",
+    "fr": "Appareil dissocié",
+    "es": "Dispositivo desvinculado",
+    "zh": "设备已解绑"
+  },
+  "app_delete_confirm": {
+    "en": "Delete your account? Your device is unbound now and all data is erased in {days} days. You can withdraw until then.",
+    "de": "Konto löschen? Dein Gerät wird sofort getrennt und alle Daten werden in {days} Tagen gelöscht. Bis dahin kannst du die Anfrage zurückziehen.",
+    "fr": "Supprimer votre compte ? Votre appareil est dissocié immédiatement et toutes les données seront effacées dans {days} jours. Vous pouvez annuler d'ici là.",
+    "es": "¿Eliminar tu cuenta? Tu dispositivo se desvincula ahora y todos los datos se borrarán en {days} días. Puedes retirar la solicitud hasta entonces.",
+    "zh": "确定注销账号？设备将立即解绑，所有数据将在 {days} 天后清除，在此之前可以撤回。"
+  },
+  "app_delete_pending": {
+    "en": "This account will be deleted on {date}.",
+    "de": "Dieses Konto wird am {date} gelöscht.",
+    "fr": "Ce compte sera supprimé le {date}.",
+    "es": "Esta cuenta se eliminará el {date}.",
+    "zh": "该账号将于 {date} 注销。"
+  },
+  "app_delete_withdraw": {
+    "en": "Keep my account",
+    "de": "Konto behalten",
+    "fr": "Conserver mon compte",
+    "es": "Conservar mi cuenta",
+    "zh": "撤回注销"
+  },
+  "app_confirm": {
+    "en": "Confirm",
+    "de": "Bestätigen",
+    "fr": "Confirmer",
+    "es": "Confirmar",
+    "zh": "确定"
+  },
+  "app_cancel": {
+    "en": "Cancel",
+    "de": "Abbrechen",
+    "fr": "Annuler",
+    "es": "Cancelar",
+    "zh": "取消"
+  },
+  "app_unit_celsius": {
+    "en": "Celsius (°C)",
+    "de": "Celsius (°C)",
+    "fr": "Celsius (°C)",
+    "es": "Celsius (°C)",
+    "zh": "摄氏度 (°C)"
+  },
+  "app_unit_fahrenheit": {
+    "en": "Fahrenheit (°F)",
+    "de": "Fahrenheit (°F)",
+    "fr": "Fahrenheit (°F)",
+    "es": "Fahrenheit (°F)",
+    "zh": "华氏度 (°F)"
+  },
+  "app_shop_soon": {
+    "en": "The shop arrives in a later milestone.",
+    "de": "Der Shop folgt in einem späteren Meilenstein.",
+    "fr": "La boutique arrive dans une prochaine étape.",
+    "es": "La tienda llegará en una fase posterior.",
+    "zh": "商城将在后续版本上线。"
+  },
+  "app_no_devices_found": {
+    "en": "No devices nearby. Create a virtual device in the Device Lab.",
+    "de": "Keine Geräte in der Nähe. Erstelle ein virtuelles Gerät im Device Lab.",
+    "fr": "Aucun appareil à proximité. Créez un appareil virtuel dans le Device Lab.",
+    "es": "No hay dispositivos cerca. Crea un dispositivo virtual en el Device Lab.",
+    "zh": "附近没有设备，请在 Device Lab 中创建虚拟设备。"
+  },
+  "app_found_n": {
+    "en": "Devices found nearby: {count}",
+    "de": "Geräte in der Nähe gefunden: {count}",
+    "fr": "Appareils trouvés à proximité : {count}",
+    "es": "Dispositivos encontrados cerca: {count}",
+    "zh": "发现附近设备：{count} 台"
+  },
+  "app_loading": {
+    "en": "Loading…",
+    "de": "Lädt…",
+    "fr": "Chargement…",
+    "es": "Cargando…",
+    "zh": "加载中…"
+  },
+  "app_signin_intro": {
+    "en": "Enter your email address. We will send you a 6-digit code — no password needed.",
+    "de": "Gib deine E-Mail-Adresse ein. Wir senden dir einen 6-stelligen Code – ein Passwort brauchst du nicht.",
+    "fr": "Saisissez votre adresse e-mail. Nous vous enverrons un code à 6 chiffres — pas besoin de mot de passe.",
+    "es": "Introduce tu correo electrónico. Te enviaremos un código de 6 dígitos; no necesitas contraseña.",
+    "zh": "输入邮箱地址，我们会发送 6 位验证码，无需密码。"
+  },
+  "app_code_sent_to": {
+    "en": "Code sent to {target}",
+    "de": "Code an {target} gesendet",
+    "fr": "Code envoyé à {target}",
+    "es": "Código enviado a {target}",
+    "zh": "验证码已发送至 {target}"
+  },
+  "app_signed_in_as": {
+    "en": "Signed in as {email}",
+    "de": "Angemeldet als {email}",
+    "fr": "Connecté en tant que {email}",
+    "es": "Sesión iniciada como {email}",
+    "zh": "已登录：{email}"
+  },
+  "app_connect": {
+    "en": "Connect",
+    "de": "Verbinden",
+    "fr": "Connecter",
+    "es": "Conectar",
+    "zh": "连接"
+  },
+  "app_me_signin_hint": {
+    "en": "Sign in to see your profile, points and devices.",
+    "de": "Melde dich an, um Profil, Punkte und Geräte zu sehen.",
+    "fr": "Connectez-vous pour voir votre profil, vos points et vos appareils.",
+    "es": "Inicia sesión para ver tu perfil, tus puntos y tus dispositivos.",
+    "zh": "登录后可查看个人资料、积分和设备。"
+  },
+  "app_device_none": {
+    "en": "No device bound yet.",
+    "de": "Noch kein Gerät verbunden.",
+    "fr": "Aucun appareil associé pour l'instant.",
+    "es": "Aún no hay ningún dispositivo vinculado.",
+    "zh": "尚未绑定设备。"
+  },
+  "app_serial_l": {
+    "en": "Serial number",
+    "de": "Seriennummer",
+    "fr": "Numéro de série",
+    "es": "Número de serie",
+    "zh": "序列号"
+  },
+  "app_last_seen_l": {
+    "en": "Last data",
+    "de": "Letzte Daten",
+    "fr": "Dernières données",
+    "es": "Últimos datos",
+    "zh": "最近数据"
+  },
+  "app_reported_interval": {
+    "en": "The device still reports every {minutes} min; it switches at its next sync.",
+    "de": "Das Gerät meldet noch alle {minutes} Min.; es stellt bei der nächsten Synchronisierung um.",
+    "fr": "L'appareil envoie encore toutes les {minutes} min ; il changera à la prochaine synchronisation.",
+    "es": "El dispositivo aún informa cada {minutes} min; cambiará en la próxima sincronización.",
+    "zh": "设备当前仍每 {minutes} 分钟上报一次，下次同步后切换。"
+  },
+  "app_sync_no_lab_device": {
+    "en": "This monitor is not in the Device Lab of this browser.",
+    "de": "Dieser Monitor ist nicht im Device Lab dieses Browsers.",
+    "fr": "Ce moniteur n'est pas dans le Device Lab de ce navigateur.",
+    "es": "Este monitor no está en el Device Lab de este navegador.",
+    "zh": "该监测仪不在此浏览器的 Device Lab 中。"
+  },
+  "app_last_data": {
+    "en": "Last data: {time}",
+    "de": "Letzte Daten: {time}",
+    "fr": "Dernières données : {time}",
+    "es": "Últimos datos: {time}",
+    "zh": "最近数据：{time}"
+  },
+  "app_watering_next": {
+    "en": "Next reminder: {time}",
+    "de": "Nächste Erinnerung: {time}",
+    "fr": "Prochain rappel : {time}",
+    "es": "Próximo recordatorio: {time}",
+    "zh": "下次提醒：{time}"
+  },
+  "app_watering_time_l": {
+    "en": "Time",
+    "de": "Uhrzeit",
+    "fr": "Heure",
+    "es": "Hora",
+    "zh": "时间"
+  },
+  "app_ideal_ranges": {
+    "en": "Ideal ranges",
+    "de": "Idealbereiche",
+    "fr": "Plages idéales",
+    "es": "Rangos ideales",
+    "zh": "理想范围"
+  },
+  "app_history_l": {
+    "en": "Data History",
+    "de": "Datenverlauf",
+    "fr": "Historique des données",
+    "es": "Historial de datos",
+    "zh": "数据历史"
+  },
+  "app_hi_temp_f": {
+    "en": "Temperature °F",
+    "de": "Temperatur °F",
+    "fr": "Température °F",
+    "es": "Temperatura °F",
+    "zh": "温度 °F"
+  },
+  "app_samples": {
+    "en": "Readings: {count}",
+    "de": "Messwerte: {count}",
+    "fr": "Mesures : {count}",
+    "es": "Lecturas: {count}",
+    "zh": "读数：{count} 条"
+  },
+  "app_dx_generating": {
+    "en": "Generating…",
+    "de": "Wird erstellt…",
+    "fr": "Génération…",
+    "es": "Generando…",
+    "zh": "生成中…"
+  },
+  "app_dx_left_l": {
+    "en": "Free diagnoses left",
+    "de": "Kostenlose Diagnosen übrig",
+    "fr": "Diagnostics gratuits restants",
+    "es": "Diagnósticos gratuitos restantes",
+    "zh": "剩余免费诊断"
+  },
+  "app_dx_charged": {
+    "en": "Used one of this month's free diagnoses",
+    "de": "Eine kostenlose Diagnose dieses Monats verbraucht",
+    "fr": "A utilisé l'un des diagnostics gratuits du mois",
+    "es": "Ha usado uno de los diagnósticos gratuitos del mes",
+    "zh": "已使用本月 1 次免费诊断"
+  },
+  "app_dx_not_charged": {
+    "en": "Did not use the free allowance (VIP)",
+    "de": "Kein kostenloses Kontingent verbraucht (VIP)",
+    "fr": "N'a pas utilisé le quota gratuit (VIP)",
+    "es": "No ha usado el cupo gratuito (VIP)",
+    "zh": "未占用免费次数（会员）"
+  },
+  "app_vip_soon": {
+    "en": "Subscriptions arrive in a later milestone. In the simulator, use Dev Tools → Grant VIP.",
+    "de": "Abos folgen in einem späteren Meilenstein. Im Simulator: Dev Tools → Grant VIP.",
+    "fr": "Les abonnements arrivent dans une prochaine étape. Dans le simulateur : Dev Tools → Grant VIP.",
+    "es": "Las suscripciones llegarán en una fase posterior. En el simulador: Dev Tools → Grant VIP.",
+    "zh": "订阅功能将在后续版本上线。模拟器中请使用 Dev Tools → Grant VIP。"
+  },
+  "app_vip_until": {
+    "en": "until {date}",
+    "de": "bis {date}",
+    "fr": "jusqu'au {date}",
+    "es": "hasta el {date}",
+    "zh": "有效期至 {date}"
+  },
+  "app_avatar_hint": {
+    "en": "JPEG or PNG, up to 5 MB",
+    "de": "JPEG oder PNG, bis 5 MB",
+    "fr": "JPEG ou PNG, 5 Mo max.",
+    "es": "JPEG o PNG, hasta 5 MB",
+    "zh": "JPEG 或 PNG，最大 5 MB"
+  },
+  "app_avatar_remove": {
+    "en": "Remove picture",
+    "de": "Bild entfernen",
+    "fr": "Supprimer la photo",
+    "es": "Quitar la foto",
+    "zh": "移除头像"
+  },
+  "app_points_rules": {
+    "en": "Earn: bind a device for the first time +100. Points expire 12 months after they are earned. Redeeming points arrives with the shop.",
+    "de": "Sammeln: erstes Verbinden eines Geräts +100. Punkte verfallen 12 Monate nach dem Erhalt. Das Einlösen folgt mit dem Shop.",
+    "fr": "Gagner : première association d'un appareil +100. Les points expirent 12 mois après leur obtention. L'échange de points arrivera avec la boutique.",
+    "es": "Ganar: vincular un dispositivo por primera vez +100. Los puntos caducan 12 meses después de obtenerlos. El canje llegará con la tienda.",
+    "zh": "获取：首次绑定设备 +100。积分自获得起 12 个月后过期。积分兑换将随商城上线。"
+  },
+  "app_points_none": {
+    "en": "No points yet. Bind a device to earn your first 100.",
+    "de": "Noch keine Punkte. Verbinde ein Gerät und erhalte deine ersten 100.",
+    "fr": "Pas encore de points. Associez un appareil pour gagner vos 100 premiers.",
+    "es": "Aún no tienes puntos. Vincula un dispositivo y gana tus primeros 100.",
+    "zh": "还没有积分。绑定设备即可获得首个 100 积分。"
+  },
+  "app_points_expire": {
+    "en": "expires {date}",
+    "de": "verfällt am {date}",
+    "fr": "expire le {date}",
+    "es": "caduca el {date}",
+    "zh": "{date} 过期"
+  },
+  "app_deletion_requested": {
+    "en": "Deletion requested. You have been signed out.",
+    "de": "Löschung beantragt. Du wurdest abgemeldet.",
+    "fr": "Suppression demandée. Vous avez été déconnecté.",
+    "es": "Eliminación solicitada. Se ha cerrado tu sesión.",
+    "zh": "已申请注销，你已退出登录。"
+  },
+  "app_deletion_withdrawn": {
+    "en": "Welcome back. Your account is active again.",
+    "de": "Willkommen zurück. Dein Konto ist wieder aktiv.",
+    "fr": "Bon retour. Votre compte est de nouveau actif.",
+    "es": "Bienvenido de nuevo. Tu cuenta vuelve a estar activa.",
+    "zh": "欢迎回来，你的账号已恢复正常。"
+  }
+}

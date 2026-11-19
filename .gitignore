@@ -1,0 +1,28 @@
+# Local configuration and secrets
+.env
+.env.local
+server/.env
+web/.env.local
+
+# Go
+server/.bin/
+server/tmp/
+*.test
+*.out
+coverage.*
+
+# Node / Next.js
+node_modules/
+web/.next/
+web/out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Test output
+server/test/e2e/reports/
+web/test-results/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,41 @@
+# Local dependencies for plantie-game. Host ports are chosen so this stack runs next to
+# plantie's own compose stack (which uses 5432, 9000, 9001, 27017, 8086, 80, 443).
+#
+#   Postgres   localhost:5464   db plantie_game, user plantie / plantie
+#   Mailpit    localhost:1425 (SMTP), http://localhost:8425 (inbox)
+#   MinIO      localhost:9400 (S3 API), http://localhost:9401 (console), plantie / plantie-secret
+name: plantie-game
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_DB: plantie_game
+      POSTGRES_USER: plantie
+      POSTGRES_PASSWORD: plantie
+      TZ: UTC
+    ports: ["127.0.0.1:5464:5432"]
+    volumes: ["pgdata:/var/lib/postgresql"] # Postgres 18+: not /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plantie -d plantie_game"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    ports: ["127.0.0.1:1425:1025", "127.0.0.1:8425:8025"]
+
+  # minio/minio is no longer published on Docker Hub; this is the maintained Chainguard build.
+  minio:
+    image: cgr.dev/chainguard/minio@sha256:16b824a0016ffad3dfa8b059755f83800aa42ca68fe86f1782cabd0c5a16d322
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: plantie
+      MINIO_ROOT_PASSWORD: plantie-secret
+    ports: ["127.0.0.1:9400:9000", "127.0.0.1:9401:9001"]
+    volumes: ["miniodata:/data"]
+
+volumes:
+  pgdata: {}
+  miniodata: {}

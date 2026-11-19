@@ -1,0 +1,30 @@
+{
+  "name": "plantemoji-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Simulated web frontend for testing the plantemoji backend without an iPhone or hardware.",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 3400",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1 -p 3400",
+    "check": "tsc --noEmit && node scripts/check-i18n.mjs",
+    "gen:api": "openapi-typescript ../server/api/openapi.yaml -o src/lib/api/schema.d.ts",
+    "check:i18n": "node scripts/check-i18n.mjs"
+  },
+  "dependencies": {
+    "next": "16.4.6",
+    "openapi-fetch": "0.17.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "26.6.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "openapi-typescript": "7.13.0",
+    "postcss": "8.5.33",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
+  }
+}

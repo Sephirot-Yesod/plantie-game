@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>plantemoji App Prototype</title>
+<style>
+  :root{
+    --bg:#fdfdfb; --frame:#1b1e20; --card:#ffffff; --card2:#f2f5ef;
+    --accent:#67a534; --accent2:#9cc45c; --accent-dim:#e4f1d6;
+    --gold:#d98e00; --red:#e05252; --text:#1e2a20; --sub:#8b948a; --line:#e7ebe3;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{background:radial-gradient(circle at 30% 0%,#f7f6f0 0%,#e8e6df 70%);
+    font-family:-apple-system,"PingFang SC","Helvetica Neue",sans-serif;
+    color:var(--text);display:flex;justify-content:center;min-height:100vh;padding:24px 12px;}
+  .phone{width:390px;background:var(--frame);border-radius:44px;padding:10px;height:88vh;max-height:844px;
+    box-shadow:0 30px 80px rgba(35,40,30,.35),inset 0 0 0 2px #3a3f42;position:relative;}
+  .screen-wrap{background:var(--bg);border-radius:36px;overflow:hidden;height:100%;position:relative;}
+  .screen-wrap::after{content:"";position:absolute;bottom:5px;left:50%;transform:translateX(-50%);
+    width:118px;height:4px;border-radius:999px;background:rgba(30,42,32,.25);z-index:21;pointer-events:none;}
+  .statusbar{height:44px;display:flex;justify-content:space-between;align-items:center;
+    padding:0 22px;font-size:14px;font-weight:600;color:var(--text);}
+  .statusbar .ico{font-size:13px;letter-spacing:1px;}
+  .screen-content{position:absolute;inset:0;}
+  .nav-screen{position:absolute;top:44px;left:0;right:0;bottom:78px;overflow-y:auto;overflow-x:hidden;padding:16px 16px 24px;}
+  .nav-screen::-webkit-scrollbar{display:none;}
+  .tabbar{height:64px;margin:0 12px;background:rgba(242,244,238,.92);backdrop-filter:blur(12px);
+    border-radius:999px;display:flex;position:absolute;bottom:10px;left:0;right:0;width:auto;z-index:20;
+    padding:6px;box-shadow:0 10px 30px rgba(40,55,35,.16);}
+  .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:2px;font-size:11px;font-weight:600;color:var(--sub);cursor:pointer;transition:.2s;border-radius:999px;}
+  .tab .ti{font-size:19px;filter:grayscale(1) opacity(.55);}
+  .tab.active{background:#fff;color:var(--accent);box-shadow:0 2px 10px rgba(50,80,30,.13);}
+  .tab.active .ti{filter:none;}
+  .page-title{font-size:26px;font-weight:800;letter-spacing:-.3px;margin:4px 0 14px;display:flex;align-items:center;gap:8px;}
+  .card{background:var(--card);border:none;border-radius:22px;padding:16px;margin-bottom:14px;
+    box-shadow:0 3px 16px rgba(45,70,40,.07);}
+  .award-medal{position:absolute;top:10px;right:10px;width:58px;height:58px;border-radius:50%;
+    background:linear-gradient(135deg,#fcd34d,#d97706);color:#3a2a00;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;font-weight:800;font-size:10px;line-height:1.15;text-align:center;
+    box-shadow:0 4px 12px rgba(150,95,0,.3);transform:rotate(8deg);border:2px solid #fff6da;z-index:2;}
+  .award-medal .m{font-size:17px;line-height:1;}
+  .slogan{text-align:center;font-size:13.5px;line-height:1.65;font-weight:600;margin:6px 6px 12px;
+    background:linear-gradient(90deg,#7cb342,#4c8c2b);-webkit-background-clip:text;background-clip:text;
+    -webkit-text-fill-color:transparent;color:#4c8c2b;}
+  .onboard .plant-hero{padding:10px 10px 6px;}
+  .onboard .plant-emoji{font-size:44px;filter:drop-shadow(0 5px 12px rgba(90,130,50,.22));}
+  .onboard .plant-name{font-size:16px;margin-top:4px;}
+  .onboard .page-title{margin:2px 0 6px;}
+  .onboard .slogan{font-size:12px;line-height:1.45;margin:3px 6px 7px;}
+  .onboard .card{padding:11px;margin-bottom:9px;box-shadow:none;border:1px solid var(--line);}
+  .onboard .feat{margin:5px 0;}
+  .onboard .btn{font-size:14px;padding:10px;}
+  .muted{color:var(--sub);font-size:13px;}
+  .row{display:flex;align-items:center;justify-content:space-between;}
+  .pill{display:inline-flex;align-items:center;gap:5px;background:var(--card2);
+    border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12px;color:var(--text);}
+  .btn{background:linear-gradient(135deg,#b5d67f,#8fbf4d);color:#1f3310;
+    font-weight:700;border:none;border-radius:999px;padding:14px;width:100%;font-size:15px;cursor:pointer;
+    box-shadow:0 6px 18px rgba(120,160,60,.25);}
+  .btn.ghost{background:#fff;border:1.5px solid #cfe0ae;color:#4c7f2f;box-shadow:none;}
+  .btn.gold{background:linear-gradient(135deg,#ffd66b,#f0a92e);color:#4a3000;
+    box-shadow:0 6px 18px rgba(200,140,20,.22);}
+  .btn:disabled{opacity:.4;}
+  .mall-hero{background:linear-gradient(175deg,#e9f2fb 0%,#f7faf3 75%);border:none;
+    border-radius:26px;padding:20px 16px 18px;text-align:center;margin-bottom:16px;position:relative;overflow:hidden;
+    box-shadow:0 3px 16px rgba(45,70,40,.07);}
+  .mall-hero::before{content:"";position:absolute;top:-34px;right:-26px;width:150px;height:150px;border-radius:50%;
+    background:radial-gradient(circle,#ffe25e 0%,rgba(255,214,10,0) 68%);pointer-events:none;}
+  .mall-hero>*{position:relative;z-index:1;}
+  .mall-hero .mh-pic{font-size:74px;line-height:1;filter:drop-shadow(0 10px 24px rgba(120,160,60,.3));margin:2px 0 6px;}
+  .mall-hero .mh-name{font-size:19px;font-weight:800;}
+  .mall-hero .mh-price{font-size:22px;font-weight:800;color:var(--gold);margin:6px 0 0;}
+  .mall-hero .mh-sub{display:block;font-size:11px;color:var(--sub);font-weight:500;margin-top:2px;}
+  .mall-hero .mh-feats{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:13px 0 14px;}
+  .mall-hero .mh-feats span{background:rgba(255,255,255,.85);border:1px solid var(--line);border-radius:999px;
+    padding:5px 10px;font-size:12px;color:var(--text);}
+  .sec-title{font-size:21px;font-weight:800;margin:2px 0 10px;display:flex;align-items:center;gap:6px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .badge{background:var(--accent-dim);color:#4c7f2f;font-size:11px;padding:2px 8px;border-radius:8px;}
+  .plant-hero{text-align:center;position:relative;overflow:hidden;border-radius:26px;
+    background:linear-gradient(180deg,#f7ecc8 0%,#e0effb 100%);padding:22px 10px 16px;
+    box-shadow:0 3px 16px rgba(45,70,40,.07);}
+  .plant-hero::before{content:"";position:absolute;top:-40px;right:-30px;width:160px;height:160px;border-radius:50%;
+    background:radial-gradient(circle,#ffe25e 0%,rgba(255,214,10,0) 68%);pointer-events:none;}
+  .plant-hero>*{position:relative;z-index:1;}
+  .plant-emoji{font-size:84px;line-height:1;filter:drop-shadow(0 8px 18px rgba(90,130,50,.25));}
+  .plant-name{font-size:18px;font-weight:800;margin-top:6px;}
+  .gauge-row{display:flex;gap:12px;}
+  .gauge{flex:1;background:#fff;border:none;border-radius:20px;padding:16px;text-align:center;
+    box-shadow:0 3px 16px rgba(45,70,40,.07);}
+  .ring{width:84px;height:84px;border-radius:50%;margin:0 auto 8px;display:flex;align-items:center;justify-content:center;
+    font-size:20px;font-weight:700;background:conic-gradient(var(--accent) var(--p,60%),#e4e9e0 0);position:relative;}
+  .ring::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff;}
+  .ring span{position:relative;z-index:1;}
+  .dx-card{background:linear-gradient(135deg,#eef6e3,#e0efd2);border:none;}
+  .emoji-strip{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+  .emoji-strip span{font-size:24px;background:#f1f5ee;border-radius:10px;padding:6px 8px;}
+  .progress{height:10px;background:#e7ebe2;border-radius:999px;overflow:hidden;margin:10px 0;}
+  .progress>i{display:block;height:100%;background:linear-gradient(90deg,#9cc45c,#e0a100);}
+  .coupon{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#fff7dd,#ffedba);
+    border:1.5px dashed #e2b23c;border-radius:18px;padding:12px 14px;margin-bottom:10px;}
+  .coupon .amt{font-size:26px;font-weight:800;color:var(--gold);}
+  .prod{background:#fff;border:none;border-radius:20px;overflow:hidden;box-shadow:0 3px 16px rgba(45,70,40,.07);}
+  .prod .ph{height:120px;background:linear-gradient(135deg,#eef4e6,#e3f0fb);
+    display:flex;align-items:center;justify-content:center;font-size:54px;}
+  .prod .info{padding:12px;}
+  .prod .pr{color:var(--gold);font-weight:700;font-size:16px;margin-top:4px;}
+  .prod .pts{font-size:11px;color:#4c7f2f;}
+  .plan{border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px;position:relative;background:#fff;}
+  .plan.vip{border-color:#f0c44c;background:linear-gradient(160deg,#fff8e2,#ffefc2);}
+  .plan .tag{position:absolute;top:-10px;right:14px;background:#f0a92e;color:#4a3000;
+    font-size:11px;font-weight:700;padding:3px 10px;border-radius:8px;}
+  .feat{display:flex;gap:10px;align-items:flex-start;font-size:13px;margin:9px 0;}
+  .feat .ck{color:#4c7f2f;flex:none;}
+  .feat .x{color:var(--sub);flex:none;}
+  .avatar{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,#b5d67f,#8fbf4d);
+    display:flex;align-items:center;justify-content:center;font-size:30px;}
+  .menu{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--line);cursor:pointer;}
+  .menu .mi{font-size:20px;width:30px;}
+  .menu .ar{margin-left:auto;color:var(--sub);}
+  .msg{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);}
+  .msg .mic{font-size:24px;}
+  .msg .t{font-size:13px;font-weight:600;}
+  .msg .d{font-size:12px;color:var(--sub);margin-top:3px;}
+  .hidden{display:none!important;}
+  .float-pts{position:absolute;top:60px;right:18px;background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:6px 12px;font-size:12px;color:var(--gold);font-weight:700;z-index:5;
+    box-shadow:0 3px 12px rgba(45,70,40,.1);}
+  .toast{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);background:#26331d;color:#f2f6ee;
+    padding:10px 18px;border-radius:12px;font-size:13px;font-weight:600;opacity:0;transition:.3s;pointer-events:none;z-index:50;}
+  .toast.show{opacity:1;}
+  .seg{display:flex;background:#eff2ea;border-radius:999px;padding:4px;margin-bottom:14px;}
+  .seg div{flex:1;text-align:center;padding:8px;font-size:13px;border-radius:999px;color:var(--sub);cursor:pointer;}
+  .seg div.on{background:linear-gradient(135deg,#b5d67f,#9cc45c);color:#1f3310;font-weight:700;}
+  .seg.plain div.on{background:#fff;color:#4c7f2f;}
+  .citem{display:flex;gap:12px;align-items:center;background:#fff;border:none;
+    border-radius:18px;padding:12px;margin-bottom:10px;box-shadow:0 2px 12px rgba(45,70,40,.06);}
+  .citem .ph{width:54px;height:54px;border-radius:14px;background:linear-gradient(135deg,#eef4e6,#e3f0fb);
+    display:flex;align-items:center;justify-content:center;font-size:30px;}
+  .qty{display:flex;align-items:center;gap:10px;}
+  .qty b{width:26px;height:26px;border-radius:8px;background:#f1f5ee;display:flex;align-items:center;justify-content:center;cursor:pointer;}
+  .paybar{position:absolute;bottom:0;left:0;width:100%;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:12px;z-index:15;}
+  .paybar .tot{font-size:18px;font-weight:800;color:var(--gold);}
+  .paybar .btn{width:auto;padding:12px 22px;}
+  .sw{width:46px;height:28px;border-radius:999px;background:#dfe5db;position:relative;cursor:pointer;transition:.2s;flex:none;}
+  .sw.on{background:var(--accent);}
+  .sw i{position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;left:3px;transition:.2s;}
+  .sw.on i{left:21px;}
+  .btndef{display:flex;gap:12px;align-items:center;background:#fff;border:none;border-radius:18px;padding:14px;margin-bottom:10px;
+    box-shadow:0 2px 12px rgba(45,70,40,.06);}
+  .btndef .dot{width:10px;height:10px;border-radius:50%;background:var(--accent);}
+  .field{background:#f3f6f0;border:1px solid var(--line);border-radius:14px;padding:13px;margin-bottom:10px;color:var(--text);font-size:14px;}
+  .share{display:flex;gap:10px;margin-top:12px;}
+  .share div{flex:1;text-align:center;background:#fff;border:none;border-radius:16px;padding:14px 4px;font-size:12px;
+    box-shadow:0 2px 12px rgba(45,70,40,.06);}
+  .share .si{font-size:26px;}
+  .demo-link{text-align:center;margin-top:8px;}
+  .demo-link span{font-size:11px;color:var(--sub);cursor:pointer;text-decoration:underline;}
+  .menu-btn{width:42px;height:42px;border:none;background:#fff;border-radius:14px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;box-shadow:0 3px 12px rgba(45,70,40,.1);flex:none;}
+  .menu-btn .bars{width:18px;height:2.5px;background:var(--text);border-radius:2px;position:relative;}
+  .menu-btn .bars::before,.menu-btn .bars::after{content:"";position:absolute;left:0;width:18px;height:2.5px;
+    background:var(--text);border-radius:2px;}
+  .menu-btn .bars::before{top:-6px;}
+  .menu-btn .bars::after{top:6px;}
+  .drawer-overlay{position:absolute;inset:0;background:rgba(30,42,32,.45);z-index:40;opacity:0;
+    pointer-events:none;transition:.25s;}
+  .drawer-overlay.show{opacity:1;pointer-events:auto;}
+  .drawer{position:absolute;top:0;bottom:0;left:0;width:82%;max-width:330px;background:#fff;z-index:41;
+    border-radius:0 26px 26px 0;box-shadow:8px 0 30px rgba(30,42,32,.18);transform:translateX(-105%);
+    transition:transform .28s cubic-bezier(.2,.8,.3,1);display:flex;flex-direction:column;
+    padding:24px 22px 26px;overflow-y:auto;}
+  .drawer.show{transform:translateX(0);}
+  .drawer::-webkit-scrollbar{display:none;}
+  .drawer h1{font-size:26px;font-weight:800;letter-spacing:-.3px;}
+  .drawer .dw-sec{font-size:17px;font-weight:800;margin:18px 0 4px;}
+  .dw-row{display:flex;align-items:center;gap:14px;padding:15px 2px;border-bottom:1px solid #eef1ea;
+    font-size:15px;cursor:pointer;color:var(--text);}
+  .dw-row .di{font-size:19px;width:26px;text-align:center;flex:none;}
+  .dw-row .dv{margin-left:auto;color:var(--sub);font-size:14px;display:flex;align-items:center;gap:4px;}
+  .dw-row:last-of-type{border-bottom:none;}
+  .dw-row .sw{margin-left:auto;}
+  .dw-signout{margin-top:auto;background:linear-gradient(135deg,#b5d67f,#8fbf4d);color:#1f3310;
+    border:none;border-radius:999px;padding:15px;font-size:16px;font-weight:700;width:100%;cursor:pointer;
+    box-shadow:0 6px 18px rgba(120,160,60,.25);}
+  .sheet{position:absolute;inset:0;background:rgba(30,42,32,.45);z-index:45;
+    display:flex;align-items:center;justify-content:center;}
+  .sheet-card{background:#fff;border-radius:24px;padding:20px 22px;width:78%;max-width:300px;
+    box-shadow:0 20px 50px rgba(30,42,32,.25);}
+  .sheet-title{font-size:20px;font-weight:800;margin-bottom:6px;}
+  .lang-opt{display:flex;justify-content:space-between;align-items:center;padding:13px 4px;
+    border-bottom:1px solid #eef1ea;font-size:15px;cursor:pointer;}
+  .lang-opt:last-child{border-bottom:none;}
+  .lang-opt .ck{color:var(--accent);font-weight:800;visibility:hidden;}
+  .lang-opt.on .ck{visibility:visible;}
+  .lang-opt.on{color:var(--accent);font-weight:700;}
+  /* ===== v8 二三级页面公共组件 ===== */
+  .backbtn{display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid var(--line);
+    border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;
+    box-shadow:0 2px 10px rgba(45,70,40,.08);margin-bottom:10px;}
+  .radar{width:170px;height:170px;border-radius:50%;margin:14px auto;position:relative;
+    background:radial-gradient(circle,#eef6e3 0%,#e0efd2 60%,#d3e9c0 100%);}
+  .radar::before,.radar::after{content:"";position:absolute;inset:0;border-radius:50%;
+    border:2px solid rgba(140,190,80,.55);animation:pulse 1.8s ease-out infinite;}
+  .radar::after{animation-delay:.9s;}
+  .radar .rd-ic{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:46px;}
+  @keyframes pulse{0%{transform:scale(.45);opacity:.9}100%{transform:scale(1.15);opacity:0}}
+  .ok-hero{text-align:center;padding:22px 10px 12px;}
+  .ok-ring{width:92px;height:92px;border-radius:50%;margin:0 auto 12px;background:linear-gradient(135deg,#b5d67f,#8fbf4d);
+    display:flex;align-items:center;justify-content:center;font-size:44px;color:#fff;
+    box-shadow:0 10px 26px rgba(120,160,60,.3);}
+  .st{display:inline-flex;align-items:center;font-size:11px;font-weight:700;padding:3px 9px;border-radius:8px;}
+  .st-ok{background:#e4f1d6;color:#4c7f2f;}
+  .st-warn{background:#fff2d2;color:#a07800;}
+  .st-blue{background:#e3effa;color:#2e6da4;}
+  .st-gray{background:#eef1ea;color:#8b948a;}
+  .tl{margin:10px 0 4px;}
+  .tl-step{display:flex;gap:12px;align-items:flex-start;padding-bottom:16px;position:relative;}
+  .tl-step:last-child{padding-bottom:2px;}
+  .tl-step::before{content:"";position:absolute;left:11px;top:26px;bottom:0;width:2px;background:#e7ebe3;}
+  .tl-step:last-child::before{display:none;}
+  .tl-dot{width:24px;height:24px;border-radius:50%;background:#eef1ea;color:#8b948a;display:flex;
+    align-items:center;justify-content:center;font-size:12px;flex:none;z-index:1;}
+  .tl-step.done .tl-dot{background:#8fbf4d;color:#fff;}
+  .tl-step.now .tl-dot{background:#ffd66b;color:#4a3000;box-shadow:0 0 0 4px #fff2d2;}
+  .chip{display:inline-flex;padding:8px 15px;border-radius:999px;border:1.5px solid var(--line);
+    background:#fff;font-size:13px;cursor:pointer;margin:0 8px 8px 0;}
+  .chip.on{border-color:#8fbf4d;background:#eef6e3;color:#4c7f2f;font-weight:700;}
+  .lockcard{border:1.5px dashed #e2b23c;background:#fffaf0;border-radius:20px;padding:16px;}
+  .kv{display:flex;align-items:center;justify-content:space-between;padding:12px 2px;
+    border-bottom:1px solid var(--line);font-size:14px;}
+  .kv:last-child{border-bottom:none;}
+  .kv .k{color:var(--sub);font-size:13px;}
+  .big-pt{font-size:46px;font-weight:800;color:var(--gold);text-align:center;}
+  .faq{border-bottom:1px solid var(--line);padding:13px 2px;}
+  .faq .q{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:14px;cursor:pointer;}
+  .faq .a{display:none;margin-top:8px;font-size:13px;color:var(--sub);line-height:1.6;}
+  .faq.open .a{display:block;}
+  .addr{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:14px;
+    margin-bottom:10px;box-shadow:0 2px 12px rgba(45,70,40,.06);cursor:pointer;}
+  .chart-leg{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:6px;}
+  .chart-leg b{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:4px;}
+  .rev{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;}
+  .rev:last-child{border-bottom:none;}
+  .rev .ra{color:#e0a100;flex:none;}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen-wrap">
+    <div class="statusbar"><span>9:41</span><span class="ico">📶 🔋</span></div>
+
+    <div class="screen-content">
+    <div id="onboard" class="nav-screen onboard">
+      <div class="row" style="margin-bottom:6px"><button class="menu-btn" onclick="openDrawer()"><span class="bars"></span></button></div>
+      <div class="page-title" data-i18n="ob_title">🌱 Welcome to plantemoji</div>
+      <div class="plant-hero"><div class="plant-emoji">🪴</div>
+        <div class="plant-name" data-i18n="ob_name">Your plant's guardian</div><span class="badge" data-i18n="ob_badge">Device not bound</span></div>
+      <p class="slogan" data-i18n="ob_slogan">🌿 An unprecedented immersive plant-care experience — technology that reads every breath of your plants, redefining your connection with greenery.</p>
+      <div class="card">
+        <b data-i18n="ob_card_title">🔌 After binding your monitor, you'll get</b>
+        <div class="feat"><span class="ck">📡</span><div data-i18n="ob_f1">Real-time temp, humidity &amp; soil moisture, anytime on your phone</div></div>
+        <div class="feat"><span class="ck">😊</span><div data-i18n="ob_f2">Emoji plant moods — status at a glance</div></div>
+        <div class="feat"><span class="ck">💧</span><div data-i18n="ob_f3">Smart watering reminders — never forget again</div></div>
+        <div class="feat"><span class="ck">🩺</span><div data-i18n="ob_f4">AI diagnosis + 100 bonus points on binding</div></div>
+      </div>
+      <button class="btn" onclick="go('bind')" data-i18n="ob_btn">Bind Device Now</button>
+      <button class="btn ghost" style="margin-top:8px" onclick="go('mall')" data-i18n="ob_buy">🛒 No device yet? Buy now for $49.9</button>
+      <p class="muted" style="text-align:center;margin-top:6px" data-i18n="ob_note">Connects to your plantemoji monitor via Bluetooth · takes about 1 minute</p>
+    </div>
+
+    <div id="home" class="nav-screen hidden">
+      <div class="float-pts" data-i18n="pts">🌟 1280 pts</div>
+      <div class="row" style="margin-bottom:10px">
+        <button class="menu-btn" onclick="openDrawer()"><span class="bars"></span></button>
+        <span class="pill" data-i18n="hm_bound">✅ Bound · plantemoji_3C2A</span>
+        <span class="badge" onclick="go('device')" data-i18n="hm_manage">Manage ›</span></div>
+      <div class="page-title" data-i18n="hm_title">🌿 My Plant</div>
+      <div class="plant-hero"><div class="plant-emoji">😊🌵</div>
+        <div class="plant-name" data-i18n="hm_plant">Living Room · Cactus Green</div><span class="badge" data-i18n="hm_status">Status: Happy &amp; Healthy</span></div>
+      <div class="gauge-row">
+        <div class="gauge"><div class="ring" style="--p:62%"><span>24°</span></div>
+          <div class="muted" data-i18n="hm_temp_l">Room Temperature</div><div style="font-size:12px;color:var(--accent)" data-i18n="hm_temp_v">Good</div></div>
+        <div class="gauge"><div class="ring" style="--p:48%;background:conic-gradient(var(--gold) 48%,#e4e9e0 0)"><span>45%</span></div>
+          <div class="muted" data-i18n="hm_soil_l">Soil Moisture</div><div style="font-size:12px;color:var(--gold)" data-i18n="hm_soil_v">Dry · water soon</div></div>
+      </div>
+      <div class="card dx-card" onclick="go('diagnosis')">
+        <div class="row"><b data-i18n="hm_dx_t">🩺 AI Diagnosis</b><span class="badge" data-i18n="hm_dx_left">4 left this month</span></div>
+        <p class="muted" style="margin-top:8px" data-i18n="hm_dx_p">Soil is a bit dry — no watering needed for 2 days; light is good. Tap for the full report.</p>
+        <div class="emoji-strip"><span>💧</span><span>☀️</span><span>🌱</span><span>🌡️</span></div>
+      </div>
+      <div class="card"><div class="row" onclick="go('history')"><b data-i18n="hi_link_t">📈 Data History</b><span class="badge" data-i18n="hi_link">Last 7 days ›</span></div>
+        <div class="chart-leg"><span><b style="background:#8fbf4d"></b><span data-i18n="hi_temp">Temperature °C</span></span>
+          <span><b style="background:#6fa8dc"></b><span data-i18n="hi_hum">Humidity %</span></span></div></div>
+      <div class="card"><div class="row"><b data-i18n="hm_water_t">⏰ Watering Reminder</b><span class="pill" data-i18n="hm_water_pill">Daily 09:00</span></div>
+        <p class="muted" style="margin-top:8px" data-i18n="hm_water_p">Your watering schedule is set. Go VIP for smart dynamic alerts &amp; multi-device.</p></div>
+      <button class="btn ghost" onclick="toast(t('t_sync'))" data-i18n="hm_sync">🔄 Sync Sensor</button>
+      <div class="demo-link"><span onclick="resetBind()" data-i18n="demo_reset">Demo: reset to unbound</span></div>
+    </div>
+
+    <div id="diagnosis" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="dx_title">🩺 Diagnosis Report</div>
+      <div class="plant-hero"><div class="plant-emoji">😊🌵</div><div class="plant-name" data-i18n="dx_plant">Cactus Green</div></div>
+      <div class="card"><div class="row"><b data-i18n="dx_score_l">Overall Score</b><span style="font-size:22px;font-weight:800;color:var(--accent)">86</span></div>
+        <div class="progress"><i style="width:86%"></i></div></div>
+      <div class="card"><b data-i18n="dx_env_t">🌡️ Environment</b><p class="muted" style="margin-top:6px" data-i18n="dx_env_p">24°C — comfortable; humidity 45% is a bit low, misting recommended.</p></div>
+      <div class="card"><b data-i18n="dx_water_t">💧 Water</b><p class="muted" style="margin-top:6px" data-i18n="dx_water_p">Soil moisture 45% — on the dry side. Watering threshold in ~2 days.</p></div>
+      <div class="card"><b data-i18n="dx_light_t">☀️ Light</b><p class="muted" style="margin-top:6px" data-i18n="dx_light_p">Plenty of light today — no extra lighting needed.</p></div>
+      <div class="card dx-card"><b data-i18n="dx_tips_t">💡 Care Tips</b>
+        <p class="muted" style="margin-top:6px" data-i18n="dx_tips_p">① Water 30ml this weekend; ② a south-facing windowsill boosts vitality by 15%; ③ no pest risk.</p></div>
+      <button class="btn ghost" onclick="go('subscribe')" data-i18n="dx_up">🔓 Go VIP · Unlock expert diagnosis</button>
+      <div class="menu" style="margin-top:4px" onclick="go('diag_history')"><span class="mi">🗂️</span><span data-i18n="dh_link">Diagnosis Records</span><span class="ar">›</span></div>
+    </div>
+
+    <div id="exchange" class="nav-screen hidden">
+      <div class="page-title" data-i18n="ex_title">🎁 Points Redemption</div>
+      <div class="float-pts" data-i18n="pts">🌟 1280 pts</div>
+      <div class="coupon"><div class="amt">¥5</div><div style="flex:1"><div style="font-weight:600" data-i18n="c1_name">¥5 off ¥39+</div>
+        <div class="muted" style="font-size:12px" data-i18n="c_cond">Storewide</div></div>
+        <button class="btn gold" style="width:auto;padding:8px 14px;font-size:12px" onclick="toast(t('t_ex_ok'))" data-i18n="c1_btn">500 pts</button></div>
+      <div class="coupon"><div class="amt">¥15</div><div style="flex:1"><div style="font-weight:600" data-i18n="c2_name">¥15 off ¥99+</div>
+        <div class="muted" style="font-size:12px" data-i18n="c_cond">Storewide</div></div>
+        <button class="btn gold" style="width:auto;padding:8px 14px;font-size:12px" onclick="toast(t('t_ex_ok'))" data-i18n="c2_btn">1200 pts</button></div>
+      <div class="coupon"><div class="amt">¥30</div><div style="flex:1"><div style="font-weight:600" data-i18n="c3_name">¥30 off ¥199+</div>
+        <div class="muted" style="font-size:12px" data-i18n="c_cond">Storewide</div></div>
+        <button class="btn ghost" style="width:auto;padding:8px 14px;font-size:12px" onclick="toast(t('t_pts_low'))" data-i18n="c3_btn">2000 pts</button></div>
+      <div class="coupon" style="border-color:var(--accent);background:linear-gradient(135deg,#eef6e3,#e0efd2)"><div class="amt" style="color:var(--accent)">7</div>
+        <div style="flex:1"><div style="font-weight:600" data-i18n="c4_name">7-day VIP Trial</div><div class="muted" style="font-size:12px" data-i18n="c4_cond">Unlock all diagnoses</div></div>
+        <button class="btn" style="width:auto;padding:8px 14px;font-size:12px" onclick="toast(t('t_ex_ok'))" data-i18n="c4_btn">800 pts</button></div>
+    </div>
+
+    <div id="mall" class="nav-screen hidden">
+      <div class="page-title" data-i18n="mall_title">🛒 Shop</div>
+      <div class="mall-hero">
+        <div class="mh-pic">🌡️</div>
+        <div class="mh-name">plantemoji Monitor Pro</div>
+        <div class="mh-price">$49.9<span class="mh-sub" data-i18n="mh_sub">An unprecedented plant-care experience</span></div>
+        <div class="mh-feats">
+          <span data-i18n="mh_f1">📡 Temp · humidity · soil</span><span data-i18n="mh_f2">🔋 ~6-month battery</span>
+          <span data-i18n="mh_f3">📶 Bluetooth to phone</span><span data-i18n="mh_f4">💧 Smart watering alerts</span>
+        </div>
+        <button class="btn" onclick="go('product')" data-i18n="mh_buy">Buy Now · $49.9</button>
+        <button class="btn ghost" style="margin-top:8px" onclick="go('product')" data-i18n="mh_detail">View details ›</button>
+      </div>
+      <div class="sec-title" data-i18n="mall_sec">🛍️ Accessories</div>
+      <div class="seg"><div class="on" data-i18n="seg1">Smart Devices</div><div data-i18n="seg2">Pots &amp; Decor</div><div data-i18n="seg3">Nutrition &amp; Care</div></div>
+      <div class="grid2">
+        <div class="prod" onclick="go('product')"><div class="ph">🌡️</div><div class="info"><div style="font-weight:600;font-size:13px" data-i18n="p1_name">Monitor Pro</div>
+          <div class="pr">$49.9</div><div class="pts" data-i18n="p_pts1">1200 pts = ¥12 off</div></div></div>
+        <div class="prod" onclick="go('product')"><div class="ph">🪴</div><div class="info"><div style="font-weight:600;font-size:13px" data-i18n="p2_name">Self-watering Pot</div>
+          <div class="pr">¥89</div><div class="pts" data-i18n="p_pts2">800 pts = ¥8 off</div></div></div>
+        <div class="prod" onclick="go('product')"><div class="ph">💊</div><div class="info"><div style="font-weight:600;font-size:13px" data-i18n="p3_name">Nutrient Kit</div>
+          <div class="pr">¥39</div><div class="pts" data-i18n="p_pts3">300 pts = ¥3 off</div></div></div>
+        <div class="prod" onclick="go('product')"><div class="ph">🔋</div><div class="info"><div style="font-weight:600;font-size:13px" data-i18n="p4_name">Spare Battery</div>
+          <div class="pr">¥25</div><div class="pts" data-i18n="p_pts4">200 pts = ¥2 off</div></div></div>
+      </div>
+    </div>
+
+    <div id="product" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="pr_title">🛍️ Product Details</div>
+      <div class="card" style="position:relative;text-align:center;background:linear-gradient(135deg,#f7ecc8,#e0effb)"><div style="font-size:80px">🌡️</div><div class="award-medal"><div class="m">🏆</div><span data-i18n="medal">Award<br>Winner</span></div></div>
+      <div class="card"><div class="row"><b>plantemoji Monitor Pro</b></div>
+        <div class="row" style="margin-top:6px"><span style="color:var(--gold);font-size:22px;font-weight:800">$49.9</span>
+          <span class="pill" data-i18n="pr_pill">🌟 Points save ¥12</span></div>
+        <p class="muted" style="margin-top:10px" data-i18n="pr_desc">3-in-1 high-precision sensor (temp, humidity, soil moisture) with Bluetooth and live emoji moods. 6-month battery.</p></div>
+      <div class="card"><div class="row"><b data-i18n="pr_color_t">🎨 Color</b></div>
+        <div style="margin-top:8px"><span class="chip on" onclick="chip(this)" data-i18n="pr_c1">Moss White</span>
+          <span class="chip" onclick="chip(this)" data-i18n="pr_c2">Leaf Green</span></div></div>
+      <div class="card"><div class="row"><b data-i18n="pr_coupon_t">🎟️ Coupons</b><span class="pill" data-i18n="pr_coupon_v">¥5 off ¥39+ ›</span></div>
+        <div class="row" style="margin-top:10px"><b data-i18n="pr_pts_t">🌟 Points Discount</b><span class="muted" data-i18n="pr_pts_v">1200 pts → ¥12 off</span></div></div>
+      <div class="card"><div class="row"><b data-i18n="pr_rev_t">⭐ Reviews (128)</b></div>
+        <div class="rev"><span class="ra">★★★★★</span><span data-i18n="pr_rev1">Setup in 1 minute — my ficus finally looks happy 😊</span></div>
+        <div class="rev"><span class="ra">★★★★☆</span><span data-i18n="pr_rev2">Battery is a beast, 5 months and still at 40%.</span></div></div>
+      <button class="btn" onclick="go('cart')" data-i18n="pr_cart">Add to Cart</button>
+      <button class="btn gold" style="margin-top:10px" onclick="go('checkout')" data-i18n="pr_buy">Buy Now</button>
+    </div>
+
+    <div id="cart" class="nav-screen hidden">
+      <div class="page-title" data-i18n="cart_title">🛒 Cart</div>
+      <div class="citem"><div class="ph">🌡️</div><div style="flex:1">
+        <div style="font-weight:600;font-size:14px" data-i18n="p1_name">Monitor Pro</div><div style="color:var(--gold);font-weight:700">¥129</div></div>
+        <div class="qty"><b onclick="toast(t('t_qm'))">−</b><span>1</span><b onclick="toast(t('t_qp'))">+</b></div></div>
+      <div class="citem"><div class="ph">💊</div><div style="flex:1">
+        <div style="font-weight:600;font-size:14px" data-i18n="p3_name">Nutrient Kit</div><div style="color:var(--gold);font-weight:700">¥39</div></div>
+        <div class="qty"><b onclick="toast(t('t_qm'))">−</b><span>1</span><b onclick="toast(t('t_qp'))">+</b></div></div>
+      <div class="card"><div class="row"><span class="muted" data-i18n="cart_sub_l">Subtotal</span><span>¥168</span></div>
+        <div class="row" style="margin-top:8px"><span class="muted" data-i18n="cart_cp_l">Coupon (¥5 off ¥39+)</span><span style="color:var(--gold)">-¥5</span></div>
+        <div class="row" style="margin-top:8px"><span class="muted" data-i18n="cart_pts_l">Points (1200)</span><span style="color:var(--accent)">-¥12</span></div>
+        <div class="row" style="margin-top:8px;font-weight:700"><span data-i18n="cart_total_l">Total</span><span style="color:var(--gold)">¥151</span></div></div>
+      <button class="btn" onclick="go('checkout')" data-i18n="cart_btn">Checkout</button>
+    </div>
+
+    <div id="checkout" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="co_title">✅ Confirm Order</div>
+      <div class="addr" onclick="go('address')"><div class="ph" style="width:46px;height:46px;border-radius:14px;background:#eef4e6;display:flex;align-items:center;justify-content:center;font-size:24px">📍</div>
+        <div style="flex:1"><div style="font-weight:600;font-size:14px" data-i18n="co_addr_n">🧑‍🌾 Plant Lover · 138****8888</div>
+        <div class="muted" style="font-size:12px" data-i18n="co_addr_v">1 XX Road, Science Park, Nanshan, Shenzhen</div></div>
+        <span class="muted" data-i18n="g_change">Change ›</span></div>
+      <div class="card"><div class="row"><b data-i18n="co_items_t">🛍️ Items</b><span class="muted" data-i18n="co_items_n">2 items</span></div>
+        <div class="muted" style="margin-top:6px" data-i18n="co_items_v">Monitor Pro ×1 · Nutrient Kit ×1</div></div>
+      <div class="card"><div class="row" onclick="go('coupons')"><b data-i18n="co_cp_t">🎟️ Coupon</b><span class="pill" data-i18n="co_cp_v">¥5 off ¥39+ ›</span></div>
+        <div class="row" style="margin-top:10px" onclick="go('points')"><b data-i18n="co_pts_t">🌟 Points Discount</b><span class="muted" data-i18n="co_pts_v">−¥12 (1200 pts) ›</span></div></div>
+      <div class="card"><div class="row"><b data-i18n="co_pay_t">💳 Payment</b></div>
+        <div class="muted" style="margin-top:6px" data-i18n="co_pay_v">App Store IAP · secure &amp; compliant</div></div>
+      <div class="paybar"><div><div class="muted" style="font-size:12px" data-i18n="co_total_l">Total</div><div class="tot">¥151</div></div>
+        <button class="btn" onclick="go('pay_result')" data-i18n="co_pay_btn">Pay Now</button></div>
+    </div>
+
+    <div id="subscribe" class="nav-screen hidden">
+      <div class="page-title" data-i18n="sub_title">👑 Membership</div>
+      <div class="muted" style="margin-bottom:12px" data-i18n="sub_intro">Free plan is free forever. VIP unlocks unlimited diagnoses &amp; smart alerts.</div>
+      <div class="plan"><b data-i18n="plan_f">🌱 Free</b><span class="badge" style="margin-left:8px" data-i18n="plan_f_badge">Current</span>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="sf1">Basic temp/humidity monitoring + emoji status</div></div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="sf2">Fixed daily watering reminder</div></div>
+        <div class="feat"><span class="x">✕</span><div data-i18n="sf3">Only 5 AI diagnoses per month</div></div>
+        <div class="feat"><span class="x">✕</span><div data-i18n="sf4">No smart dynamic alerts / multi-device</div></div></div>
+      <div class="plan vip"><span class="tag" data-i18n="vip_tag">Popular</span><b data-i18n="plan_v">👑 VIP</b>
+        <div style="color:var(--gold);font-weight:800;font-size:20px;margin:4px 0" data-i18n="vip_price">¥18/mo · ¥168/yr</div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="vf1">Unlimited in-depth AI diagnoses</div></div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="vf2">Smart dynamic watering alerts (weather &amp; humidity aware)</div></div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="vf3">Multi-device / multi-plant management</div></div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="vf4">Expert Q&amp;A + care calendar</div></div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="vf5">Exclusive shop discounts</div></div>
+        <button class="btn gold" style="margin-top:10px" onclick="go('subpay')" data-i18n="sub_btn">Upgrade Now</button></div>
+    </div>
+
+    <div id="subpay" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="sp_title">👑 Get VIP</div>
+      <div class="seg plain"><div class="on" onclick="seg(this)" data-i18n="sp_seg1">Monthly ¥18</div>
+        <div onclick="seg(this)" data-i18n="sp_seg2">Yearly ¥168</div></div>
+      <div class="card"><div class="row"><b data-i18n="sp_ben_t">👑 VIP Benefits</b></div>
+        <div class="feat" style="margin-top:8px"><span class="ck">✓</span><div data-i18n="sp_b1">Unlimited AI diagnosis + dynamic alerts</div></div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="sp_b2">Multi-device management &amp; care calendar</div></div>
+        <div class="feat"><span class="ck">✓</span><div data-i18n="sp_b3">Unlock premium perks</div></div></div>
+      <div class="card muted" style="font-size:12px" data-i18n="sp_note">Subscriptions auto-renew via App Store IAP. Cancel anytime in Settings.</div>
+      <div class="paybar"><div><div class="muted" style="font-size:12px" data-i18n="sp_due_l">Due</div><div class="tot">¥18</div></div>
+        <button class="btn gold" onclick="go('pay_result')" data-i18n="sp_pay_btn">Subscribe</button></div>
+    </div>
+
+    <div id="profile" class="nav-screen hidden">
+      <div class="page-title" data-i18n="pf_title">👤 Me</div>
+      <div class="card row" onclick="go('edit_profile')"><div class="avatar">🧑‍🌾</div>
+        <div style="flex:1;margin-left:12px"><div style="font-weight:700" data-i18n="pf_name">Plant Lover</div>
+          <div class="muted" style="font-size:12px" data-i18n="pf_plan">Free · <span style='color:var(--gold)'>🌟1280 pts</span></div></div>
+        <span class="badge" onclick="go('subscribe')" data-i18n="pf_up">Upgrade ›</span></div>
+      <div class="grid2" style="margin-bottom:14px">
+        <div class="card" style="text-align:center;margin:0;cursor:pointer" onclick="go('points')"><div style="font-size:20px;font-weight:800;color:var(--gold)">1280</div><div class="muted" data-i18n="stat_pts_l">My Points</div></div>
+        <div class="card" style="text-align:center;margin:0;cursor:pointer" onclick="go('coupons')"><div style="font-size:20px;font-weight:800;color:var(--accent)">3</div><div class="muted" data-i18n="stat_cp_l">My Coupons</div></div></div>
+      <div class="menu" onclick="go('orders')"><span class="mi">📦</span><span data-i18n="m_orders">My Orders</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('device')"><span class="mi">🪴</span><span data-i18n="m_device">Device Management</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('address')"><span class="mi">📍</span><span data-i18n="m_address">Shipping Address</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('bind')"><span class="mi">🔗</span><span data-i18n="m_bind">Device Binding</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('exchange')"><span class="mi">🎁</span><span data-i18n="m_exchange">Points Redemption</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('invite')"><span class="mi">👥</span><span data-i18n="m_invite">Invite Friends</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('mall')"><span class="mi">🛒</span><span data-i18n="m_mall">Shop</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('subscribe')"><span class="mi">👑</span><span data-i18n="m_subscribe">Membership</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('sub_manage')"><span class="mi">🧾</span><span data-i18n="m_submanage">Subscription Management</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('messages')"><span class="mi">🔔</span><span data-i18n="m_messages">Messages</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('pushset')"><span class="mi">⚙️</span><span data-i18n="m_pushset">Notification Settings</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('help')"><span class="mi">📞</span><span data-i18n="m_help">Help &amp; Support</span><span class="ar">›</span></div>
+      <div class="menu" onclick="go('about')"><span class="mi">🌿</span><span data-i18n="m_about">About plantemoji</span><span class="ar">›</span></div>
+    </div>
+
+    <div id="bind" class="nav-screen hidden">
+      <div class="page-title" data-i18n="bd_title">🔗 Bind Device</div>
+      <p class="muted" style="margin-bottom:12px" data-i18n="bd_intro">Connect your plantemoji monitor and register to unlock full protection (+100 points).</p>
+      <div class="btndef"><div class="dot"></div><div style="flex:1"><div style="font-weight:600">plantemoji_3C2A</div>
+        <div class="muted" style="font-size:12px" data-i18n="bd_sig1">Strong signal · 86% battery</div></div><span class="badge" data-i18n="bd_ready">Ready</span></div>
+      <div class="btndef"><div class="dot" style="background:var(--sub)"></div><div style="flex:1"><div style="font-weight:600">plantemoji_9F11</div>
+        <div class="muted" style="font-size:12px" data-i18n="bd_sig2">Weak signal</div></div><span class="muted" style="font-size:12px" data-i18n="bd_far">Too far</span></div>
+      <div class="field" style="margin-top:14px"><span data-i18n="bd_phone_l">Phone</span>　138 **** 8888</div>
+      <div class="field"><span data-i18n="bd_code_l">Code</span>　______　<span style="color:var(--accent);cursor:pointer" onclick="toast(t('t_code_sent'))" data-i18n="bd_sendcode">Send code</span></div>
+      <button class="btn" onclick="doBind()" data-i18n="bd_btn">Connect &amp; Register</button>
+    </div>
+
+    <div id="pushset" class="nav-screen hidden">
+      <div class="page-title" data-i18n="ps_title">⚙️ Notifications</div>
+      <div class="card"><div class="row"><div><b data-i18n="ps_b1_t">🔔 Activity Alerts</b><div class="muted" style="font-size:12px" data-i18n="ps_b1_d">Watering &amp; soil alerts (core feature, recommended)</div></div>
+        <div class="sw on" onclick="sw(this)"><i></i></div></div>
+        <div class="row" style="margin-top:14px"><div><b data-i18n="ps_b2_t">🛒 Marketing</b><div class="muted" style="font-size:12px" data-i18n="ps_b2_d">Weekly picks (rate-limited)</div></div>
+        <div class="sw" onclick="sw(this)"><i></i></div></div>
+        <div class="row" style="margin-top:14px"><div><b data-i18n="ps_b3_t">👑 VIP Offers</b><div class="muted" style="font-size:12px" data-i18n="ps_b3_d">Limited-time deals (VIP only)</div></div>
+        <div class="sw" onclick="sw(this)"><i></i></div></div></div>
+      <p class="muted" style="font-size:12px" data-i18n="ps_note">Compliance note: marketing pushes are off/low-frequency by default and can be disabled; activity alerts are the core product value, free for all.</p>
+    </div>
+
+    <div id="invite" class="nav-screen hidden">
+      <div class="page-title" data-i18n="inv_title">👥 Invite Friends</div>
+      <div class="card" style="text-align:center">
+        <div style="font-size:60px">🎁</div>
+        <div style="font-weight:700;margin-top:6px" data-i18n="inv_t">Invite friends, earn 150 pts</div>
+        <div class="muted" data-i18n="inv_d">When your friend registers &amp; binds a device, you both earn rewards</div>
+        <div class="pill" style="margin-top:10px" data-i18n="inv_code">My invite code: PLANT-88X2</div></div>
+      <div class="share">
+        <div onclick="toast(t('t_sh_w'))"><div class="si">💬</div><span data-i18n="sh_wechat">WeChat</span></div>
+        <div onclick="toast(t('t_sh_m'))"><div class="si">🌈</div><span data-i18n="sh_moments">Moments</span></div>
+        <div onclick="toast(t('t_copy'))"><div class="si">🔗</div><span data-i18n="sh_copy">Copy Link</span></div></div>
+      <button class="btn gold" style="margin-top:8px" onclick="toast(t('t_poster'))" data-i18n="inv_poster">Create Poster</button>
+    </div>
+
+    <div id="messages" class="nav-screen hidden">
+      <div class="page-title" data-i18n="msg_title">🔔 Messages</div>
+      <div class="msg"><span class="mic">👋</span><div style="flex:1"><div class="t" data-i18n="mg1_t">Welcome to plantemoji!</div>
+        <div class="d" data-i18n="mg1_d">Bind your device to start your plant journey — 100 bonus points included!</div></div></div>
+      <div class="msg"><span class="mic">💧</span><div style="flex:1"><div class="t" data-i18n="mg2_t">⏰ Time to water</div>
+        <div class="d" data-i18n="mg2_d">Cactus Green's soil is dry — give it 30ml today.</div></div></div>
+      <div class="msg"><span class="mic">🛒</span><div style="flex:1"><div class="t" data-i18n="mg3_t">This week's picks</div>
+        <div class="d" data-i18n="mg3_d">Nutrient Kit 20% off for a limited time — extra VIP savings.</div></div></div>
+      <div class="msg"><span class="mic">👑</span><div style="flex:1"><div class="t" data-i18n="mg4_t">👑 VIP 50% off</div>
+        <div class="d" data-i18n="mg4_d">Yearly VIP saves ¥48 and unlocks unlimited diagnoses.</div></div></div>
+    </div>
+
+    <div id="scan" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="sc_title">📡 Scanning for devices</div>
+      <div class="radar"><div class="rd-ic">📡</div></div>
+      <p class="muted" style="text-align:center" data-i18n="sc_tip">Bring your phone within 1 m of the monitor · make sure Bluetooth is on</p>
+      <div class="card" style="margin-top:14px"><b data-i18n="sc_found">Found 2 devices nearby</b>
+        <div class="btndef" style="box-shadow:none;border:1px solid var(--line);margin:10px 0 0" onclick="go('bind')">
+          <div class="dot"></div><div style="flex:1"><div style="font-weight:600">plantemoji_3C2A</div>
+          <div class="muted" style="font-size:12px" data-i18n="bd_sig1">Strong signal · 86% battery</div></div><span class="st st-ok" data-i18n="bd_ready">Ready</span></div>
+        <div class="btndef" style="box-shadow:none;border:1px solid var(--line);margin:10px 0 0">
+          <div class="dot" style="background:var(--sub)"></div><div style="flex:1"><div style="font-weight:600">plantemoji_9F11</div>
+          <div class="muted" style="font-size:12px" data-i18n="bd_sig2">Weak signal</div></div><span class="muted" style="font-size:12px" data-i18n="bd_far">Too far</span></div></div>
+      <button class="btn ghost" onclick="toast(t('t_rescan'))" data-i18n="sc_rescan">🔄 Rescan</button>
+      <div class="card" style="margin-top:14px"><b data-i18n="sc_steps_t">📋 Pairing steps</b>
+        <div class="feat"><span class="ck">1.</span><div data-i18n="sc_s1">Power on the monitor (long-press the button 3s)</div></div>
+        <div class="feat"><span class="ck">2.</span><div data-i18n="sc_s2">Grant Bluetooth permission to the app</div></div>
+        <div class="feat"><span class="ck">3.</span><div data-i18n="sc_s3">Tap the device above to pair &amp; register</div></div></div>
+    </div>
+
+    <div id="bind_ok" class="nav-screen hidden">
+      <div class="ok-hero"><div class="ok-ring">✓</div>
+        <div class="page-title" style="justify-content:center" data-i18n="bo_title">🎉 Bound successfully!</div>
+        <div style="font-weight:700" data-i18n="bo_dev">plantemoji_3C2A connected</div>
+        <div class="st st-ok" style="margin-top:8px;font-size:13px" data-i18n="bo_pts">+100 points credited</div>
+        <p class="muted" style="margin-top:10px" data-i18n="bo_sub">Your first AI diagnosis is free — take a look at your plant now.</p></div>
+      <button class="btn" onclick="enterHome()" data-i18n="bo_btn">Enter plant home</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="go('diagnosis')" data-i18n="bo_dx">Try first diagnosis</button>
+    </div>
+
+    <div id="device" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="dv_title">🪴 My Devices</div>
+      <div class="card"><div class="row"><b>🌡️ plantemoji_3C2A</b><span class="st st-ok" data-i18n="dv_online">Online</span></div>
+        <div class="kv"><span class="k" data-i18n="dv_model">Model</span><span>Monitor Pro</span></div>
+        <div class="kv"><span class="k" data-i18n="dv_batt">Battery</span><span>86% · <span data-i18n="dv_batt_ok">good</span></span></div>
+        <div class="kv"><span class="k" data-i18n="dv_sig">Signal</span><span data-i18n="dv_sig_v">Strong</span></div>
+        <div class="kv"><span class="k" data-i18n="dv_fw">Firmware</span><span>v2.1.4 · <span data-i18n="dv_fw_ok">latest</span></span></div></div>
+      <div class="card"><div class="kv"><span class="k" data-i18n="dv_rename">Device name</span><span style="cursor:pointer" onclick="toast(t('t_rename'))">Living Room Monitor ✏️</span></div>
+        <div class="kv"><span class="k" data-i18n="dv_freq">Data upload frequency</span><span style="cursor:pointer" onclick="toast(t('t_freq'))" data-i18n="dv_freq_v">Every 10 min · power saving</span></div>
+        <div class="kv"><span class="k" data-i18n="dv_plants">Bound plants</span><span>1 (<span data-i18n="dv_plants_v">Cactus Green</span>)</span></div></div>
+      <button class="btn ghost" onclick="toast(t('t_adddev'))" data-i18n="dv_add">＋ Add new device (VIP · multi-device)</button>
+      <button class="btn ghost" style="margin-top:10px;border-color:#e6b8b8;color:var(--red)" onclick="toast(t('t_unbind'))" data-i18n="dv_unbind">Unbind this device</button>
+      <p class="muted" style="font-size:12px;margin-top:8px" data-i18n="dv_note">Unbinding keeps your plant data for 30 days in case you re-bind.</p>
+    </div>
+
+    <div id="history" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="hi_title">📈 Data History</div>
+      <div class="seg"><div class="on" onclick="seg(this)" data-i18n="hi_seg1">24 h</div><div onclick="seg(this)" data-i18n="hi_seg2">7 days</div><div onclick="seg(this)" data-i18n="hi_seg3">30 days</div></div>
+      <div class="card">
+        <div class="chart-leg" style="margin:0 0 6px"><span><b style="background:#8fbf4d"></b><span data-i18n="hi_temp">Temperature °C</span></span>
+          <span><b style="background:#6fa8dc"></b><span data-i18n="hi_hum">Humidity %</span></span>
+          <span><b style="background:#e0a100"></b><span data-i18n="hi_soil_l">Soil %</span></span></div>
+        <svg viewBox="0 0 320 130" style="width:100%;display:block">
+          <polyline points="0,80 40,78 80,82 120,76 160,72 200,74 240,70 280,73 320,68" fill="none" stroke="#8fbf4d" stroke-width="2.5" stroke-linecap="round"/>
+          <polyline points="0,55 40,52 80,50 120,54 160,48 200,50 240,46 280,49 320,45" fill="none" stroke="#6fa8dc" stroke-width="2.5" stroke-linecap="round"/>
+          <polyline points="0,100 40,98 80,95 120,99 160,92 200,90 240,88 280,86 320,84" fill="none" stroke="#e0a100" stroke-width="2.5" stroke-dasharray="5 4"/>
+          <line x1="0" y1="128" x2="320" y2="128" stroke="#e7ebe3" stroke-width="1"/>
+        </svg>
+        <p class="muted" style="font-size:12px;margin-top:4px" data-i18n="hi_note">Auto-sync every 10 min · tap chart for a detailed point (dev: real data via chart SDK)</p></div>
+      <div class="card"><b data-i18n="hi_records">📋 Recent records</b>
+        <div class="kv"><span class="k" data-i18n="hi_r1t">Today 09:00</span><span>24.1°C · 45% · 44% <span data-i18n="hi_soil_l2">soil</span></span></div>
+        <div class="kv"><span class="k" data-i18n="hi_r2t">Today 08:00</span><span>23.8°C · 46% · 45% <span data-i18n="hi_soil_l2">soil</span></span></div>
+        <div class="kv"><span class="k" data-i18n="hi_r3t">Yesterday 09:00</span><span>23.6°C · 47% · 46% <span data-i18n="hi_soil_l2">soil</span></span></div></div>
+    </div>
+
+    <div id="diag_report" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="dr_title">🩺 Full Diagnosis Report</div>
+      <div class="card" style="text-align:center">
+        <div class="ring" style="--p:86%;margin-bottom:12px"><span>86</span></div>
+        <div class="muted" data-i18n="dr_score_l">Overall score</div>
+        <div class="st st-ok" style="margin-top:8px" data-i18n="dr_verdict">Healthy · monitor regularly</div></div>
+      <div class="card"><b data-i18n="dr_dims_t">🔬 Dimension breakdown</b>
+        <div class="kv"><span class="k" data-i18n="dr_d1k">🌡️ Temperature</span><span>24°C · <span style="color:var(--accent)" data-i18n="dr_good">Good</span></span></div>
+        <div class="kv"><span class="k" data-i18n="dr_d2k">💧 Air humidity</span><span>45% · <span style="color:var(--gold)" data-i18n="dr_low">Low</span></span></div>
+        <div class="kv"><span class="k" data-i18n="dr_d3k">🌱 Soil moisture</span><span>44% · <span style="color:var(--gold)" data-i18n="dr_dry">Dry soon</span></span></div>
+        <div class="kv"><span class="k" data-i18n="dr_d4k">☀️ Light</span><span>6.2 h · <span style="color:var(--accent)" data-i18n="dr_good">Good</span></span></div></div>
+      <div class="card"><b data-i18n="dr_plan_t">🗓️ 7-day care plan</b>
+        <p class="muted" style="margin-top:6px" data-i18n="dr_plan_p">Day 1–2 rest · Day 3 water 30 ml · Day 5 mist the leaves · Day 7 re-run diagnosis.</p></div>
+      <div class="lockcard"><b data-i18n="dr_vip_t">👑 Expert diagnosis (VIP)</b>
+        <p class="muted" style="margin-top:6px" data-i18n="dr_vip_p">Species-specific risk analysis, seasonal transition plan and a fertiliser schedule are part of the expert layer.</p>
+        <button class="btn gold" style="margin-top:10px" onclick="go('subscribe')" data-i18n="dr_vip_btn">Unlock with VIP</button></div>
+    </div>
+
+    <div id="diag_history" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="dh_title">🗂️ Diagnosis Records</div>
+      <div class="muted" style="font-size:12px;margin-bottom:10px" data-i18n="dh_hint">Free plan: 5 diagnoses / month · VIP unlimited</div>
+      <div class="card" onclick="go('diag_report')" style="cursor:pointer"><div class="row"><b data-i18n="dh_1">Nov 8 · Cactus Green</b><span class="st st-ok">86</span></div>
+        <div class="muted" style="font-size:12px;margin-top:4px" data-i18n="dh_1v">Healthy · soil slightly dry · view full report ›</div></div>
+      <div class="card" onclick="go('diag_report')" style="cursor:pointer"><div class="row"><b data-i18n="dh_2">Nov 5 · Cactus Green</b><span class="st st-warn">78</span></div>
+        <div class="muted" style="font-size:12px;margin-top:4px" data-i18n="dh_2v">Slightly dry · watering advised · view full report ›</div></div>
+      <div class="card" onclick="go('diag_report')" style="cursor:pointer"><div class="row"><b data-i18n="dh_3">Oct 30 · Mint Pot</b><span class="st st-ok">92</span></div>
+        <div class="muted" style="font-size:12px;margin-top:4px" data-i18n="dh_3v">Thriving · no action needed · view full report ›</div></div>
+    </div>
+
+    <div id="orders" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="od_title">📦 My Orders</div>
+      <div class="seg"><div class="on" onclick="seg(this)" data-i18n="od_t1">All</div><div onclick="seg(this)" data-i18n="od_t2">To ship</div>
+        <div onclick="seg(this)" data-i18n="od_t3">Shipped</div><div onclick="seg(this)" data-i18n="od_t4">Done</div></div>
+      <div class="card" onclick="go('order_detail')" style="cursor:pointer">
+        <div class="row"><span class="muted" style="font-size:12px" data-i18n="od_1_no">No. PE20261108001</span><span class="st st-blue" data-i18n="od_1_st">Shipped</span></div>
+        <div class="row" style="margin-top:8px"><span style="font-weight:600" data-i18n="od_1_items">🌡️ Monitor Pro ×1</span>
+          <span style="font-weight:700">$49.9</span></div>
+        <div class="row" style="margin-top:8px"><span class="muted" style="font-size:12px" data-i18n="od_1_paid">Paid via App Store IAP</span>
+          <span class="badge" data-i18n="od_1_act">Track ›</span></div></div>
+      <div class="card" onclick="go('order_detail')" style="cursor:pointer">
+        <div class="row"><span class="muted" style="font-size:12px" data-i18n="od_2_no">No. PE20261101002</span><span class="st st-ok" data-i18n="od_2_st">Completed</span></div>
+        <div class="row" style="margin-top:8px"><span style="font-weight:600" data-i18n="od_2_items">💊 Nutrient Kit ×2 · 🪴 Pot ×1</span>
+          <span style="font-weight:700">¥153</span></div>
+        <div class="row" style="margin-top:8px"><span class="muted" style="font-size:12px" data-i18n="od_2_paid">Paid via App Store IAP</span>
+          <span class="badge" data-i18n="od_2_act">View ›</span></div></div>
+    </div>
+
+    <div id="order_detail" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="odt_title">🧾 Order Detail</div>
+      <div class="card"><div class="row"><b data-i18n="od_1_st">Shipped</b><span class="st st-blue" data-i18n="odt_track_t">SF1234567890 · SF Express</span></div>
+        <div class="tl">
+          <div class="tl-step done"><div class="tl-dot">✓</div><div><div style="font-weight:600;font-size:14px" data-i18n="odt_tl1">Order placed</div>
+            <div class="muted" style="font-size:12px">Nov 8, 14:30</div></div></div>
+          <div class="tl-step done"><div class="tl-dot">✓</div><div><div style="font-weight:600;font-size:14px" data-i18n="odt_tl2">Paid (App Store IAP)</div>
+            <div class="muted" style="font-size:12px">Nov 8, 14:32</div></div></div>
+          <div class="tl-step now"><div class="tl-dot">🚚</div><div><div style="font-weight:600;font-size:14px" data-i18n="odt_tl3">Shipped</div>
+            <div class="muted" style="font-size:12px" data-i18n="odt_tl3v">In transit to Shenzhen hub</div></div></div>
+          <div class="tl-step"><div class="tl-dot">4</div><div style="font-weight:600;font-size:14px;color:var(--sub)" data-i18n="odt_tl4">Delivered</div></div>
+        </div></div>
+      <div class="addr" style="cursor:default"><div class="ph" style="width:46px;height:46px;border-radius:14px;background:#eef4e6;display:flex;align-items:center;justify-content:center;font-size:24px">📍</div>
+        <div style="flex:1"><div style="font-weight:600;font-size:14px" data-i18n="co_addr_n">🧑‍🌾 Plant Lover · 138****8888</div>
+        <div class="muted" style="font-size:12px" data-i18n="co_addr_v">1 XX Road, Science Park, Nanshan, Shenzhen</div></div></div>
+      <div class="card"><div class="row"><span style="font-weight:600" data-i18n="od_1_items">🌡️ Monitor Pro ×1</span><span style="font-weight:700">$49.9</span></div>
+        <div class="kv"><span class="k" data-i18n="odt_no">Order No.</span><span>PE20261108001</span></div>
+        <div class="kv"><span class="k" data-i18n="odt_pay_t">Payment</span><span data-i18n="odt_pay_v">App Store IAP</span></div>
+        <div class="kv"><span class="k" data-i18n="odt_amt">Order total</span><span style="color:var(--gold);font-weight:700">$49.9</span></div></div>
+      <div class="grid2">
+        <button class="btn ghost" onclick="toast(t('t_cs'))" data-i18n="odt_btn1">💬 Contact seller</button>
+        <button class="btn" onclick="toast(t('t_confirm'))" data-i18n="odt_btn2">✅ Confirm receipt</button></div>
+    </div>
+
+    <div id="address" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="ad_title">📍 Shipping Address</div>
+      <div class="addr" onclick="go('address_edit')">
+        <div style="flex:1"><div style="font-weight:600;font-size:14px" data-i18n="co_addr_n">🧑‍🌾 Plant Lover · 138****8888</div>
+          <div class="muted" style="font-size:12px;margin-top:2px" data-i18n="co_addr_v">1 XX Road, Science Park, Nanshan, Shenzhen</div></div>
+        <span class="st st-ok" data-i18n="ad_def">Default</span></div>
+      <div class="addr" onclick="go('address_edit')">
+        <div style="flex:1"><div style="font-weight:600;font-size:14px" data-i18n="ad_2n">🏢 Office · 139****6666</div>
+          <div class="muted" style="font-size:12px;margin-top:2px" data-i18n="ad_2v">Block B, Innovation Tower, Futian, Shenzhen</div></div>
+        <span class="st st-gray" data-i18n="ad_edit">Edit</span></div>
+      <button class="btn" onclick="go('address_edit')" data-i18n="ad_add">＋ Add new address</button>
+    </div>
+
+    <div id="address_edit" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="ae_title">✏️ Edit Address</div>
+      <div class="field" onclick="toast(t('t_field'))"><span class="muted" style="font-size:12px" data-i18n="ae_f1">Recipient</span>　Plant Lover</div>
+      <div class="field" onclick="toast(t('t_field'))"><span class="muted" style="font-size:12px" data-i18n="ae_f2">Phone</span>　138 **** 8888</div>
+      <div class="field" onclick="toast(t('t_region'))"><span class="muted" style="font-size:12px" data-i18n="ae_f3">Region</span>　<span data-i18n="ae_f3_v">Guangdong · Shenzhen · Nanshan ›</span></div>
+      <div class="field" onclick="toast(t('t_field'))"><span class="muted" style="font-size:12px" data-i18n="ae_f4">Street address</span>　<span data-i18n="ae_f4_v">1 XX Road, Science Park</span></div>
+      <div class="card row"><b data-i18n="ae_def">Set as default address</b>
+        <div class="sw on" onclick="sw(this)"><i></i></div></div>
+      <button class="btn" onclick="toast(t('t_saved'))" data-i18n="g_save">Save</button>
+    </div>
+
+    <div id="pay_result" class="nav-screen hidden">
+      <div class="ok-hero"><div class="ok-ring">✓</div>
+        <div class="page-title" style="justify-content:center" data-i18n="py_ok">Payment successful!</div>
+        <div style="font-weight:700" data-i18n="py_amt">¥151 paid via App Store IAP</div>
+        <p class="muted" style="margin-top:8px" data-i18n="py_sub">VIP will activate automatically — have fun with unlimited diagnoses 🌱</p></div>
+      <button class="btn" onclick="go('orders')" data-i18n="py_btn1">📦 View my orders</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="enterHome()" data-i18n="py_btn2">Back to home</button>
+    </div>
+
+    <div id="sub_manage" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="sm_title">🧾 Subscription</div>
+      <div class="card"><div class="row"><b data-i18n="sm_plan">👑 VIP Monthly</b><span class="st st-warn" data-i18n="sm_active">Active</span></div>
+        <div class="kv"><span class="k" data-i18n="sm_renew">Next renewal</span><span>Dec 8, 2026 · ¥18</span></div>
+        <div class="kv"><span class="k" data-i18n="sm_since">Subscribed since</span><span>Nov 8, 2026</span></div>
+        <div class="kv"><span class="k" data-i18n="sm_usage">Diagnoses used this month</span><span>12 / ∞</span></div></div>
+      <div class="card row"><div><b data-i18n="sm_auto">Auto-renewal</b>
+        <div class="muted" style="font-size:12px" data-i18n="sm_auto_d">Turn off to stop the next charge</div></div>
+        <div class="sw on" onclick="sw(this)"><i></i></div></div>
+      <button class="btn ghost" onclick="toast(t('t_restore'))" data-i18n="sm_restore">🔄 Restore purchases (App Store)</button>
+      <button class="btn ghost" style="margin-top:10px;border-color:#e6b8b8;color:var(--red)" onclick="toast(t('t_cancel_sub'))" data-i18n="sm_cancel">Cancel subscription</button>
+      <p class="muted" style="font-size:12px;margin-top:8px" data-i18n="sm_note">Subscription is managed via your App Store account. Cancelling keeps VIP until the current period ends.</p>
+    </div>
+
+    <div id="points" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="pt_title">🌟 My Points</div>
+      <div class="card" style="text-align:center"><div class="big-pt">1280</div>
+        <div class="muted" data-i18n="pt_bal_l">Available points</div></div>
+      <div class="card"><b data-i18n="pt_rules_t">📖 How points work</b>
+        <p class="muted" style="margin-top:6px" data-i18n="pt_rules">Earn: bind a device +100 · invite a friend +150 · daily check-in +5 · shop 1 pt per ¥1. Spend: redeem shop coupons &amp; VIP trial. Points expire 12 months after they are earned.</p></div>
+      <div class="card"><b data-i18n="pt_h">🧾 Points record</b>
+        <div class="kv"><span class="k" data-i18n="pt_1k">Nov 8</span><span style="color:var(--accent)">+100</span><span data-i18n="pt_1v">Device binding bonus</span></div>
+        <div class="kv"><span class="k" data-i18n="pt_2k">Nov 1</span><span style="color:var(--accent)">+50</span><span data-i18n="pt_2v">Weekly check-in</span></div>
+        <div class="kv"><span class="k" data-i18n="pt_3k">Oct 25</span><span style="color:var(--red)">−1200</span><span data-i18n="pt_3v">Redeemed ¥15 coupon</span></div>
+        <div class="kv"><span class="k" data-i18n="pt_4k">Oct 10</span><span style="color:var(--accent)">+150</span><span data-i18n="pt_4v">Friend invited</span></div></div>
+      <button class="btn gold" onclick="go('exchange')" data-i18n="pt_btn">🎁 Redeem now</button>
+    </div>
+
+    <div id="coupons" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="cp_title">🎟️ My Coupons</div>
+      <div class="seg"><div class="on" onclick="seg(this)" data-i18n="cp_t1">Available</div><div onclick="seg(this)" data-i18n="cp_t2">Used</div><div onclick="seg(this)" data-i18n="cp_t3">Expired</div></div>
+      <div class="coupon"><div class="amt">¥5</div><div style="flex:1"><div style="font-weight:600" data-i18n="c1_name">¥5 off ¥39+</div>
+        <div class="muted" style="font-size:12px" data-i18n="cp_1v">Storewide · expires Nov 30, 2026</div></div>
+        <button class="btn" style="width:auto;padding:8px 14px;font-size:12px" onclick="go('mall')" data-i18n="cp_use">Use ›</button></div>
+      <div class="coupon" style="border-color:var(--accent);background:linear-gradient(135deg,#eef6e3,#e0efd2)"><div class="amt" style="color:var(--accent)">7d</div>
+        <div style="flex:1"><div style="font-weight:600" data-i18n="c4_name">7-day VIP Trial</div>
+        <div class="muted" style="font-size:12px" data-i18n="cp_2v">Unused · expires Dec 31, 2026</div></div>
+        <button class="btn" style="width:auto;padding:8px 14px;font-size:12px" onclick="toast(t('t_ex_ok'))" data-i18n="cp_act">Activate</button></div>
+      <div class="coupon" style="opacity:.5;filter:grayscale(.6)"><div class="amt">¥15</div>
+        <div style="flex:1"><div style="font-weight:600" data-i18n="c2_name">¥15 off ¥99+</div>
+        <div class="muted" style="font-size:12px" data-i18n="cp_3v">Used · Nov 2, 2026</div></div>
+        <span class="st st-gray" data-i18n="cp_t2">Used</span></div>
+    </div>
+
+    <div id="edit_profile" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="ep_title">✏️ Edit Profile</div>
+      <div class="card" style="text-align:center"><div class="avatar" style="margin:0 auto" onclick="toast(t('t_avatar'))">🧑‍🌾</div>
+        <div class="muted" style="margin-top:8px;cursor:pointer" onclick="toast(t('t_avatar'))" data-i18n="ep_av">Change avatar</div></div>
+      <div class="field" onclick="toast(t('t_field'))"><span class="muted" style="font-size:12px" data-i18n="ep_nick">Nickname</span>　Plant Lover</div>
+      <div class="field" onclick="toast(t('t_field'))"><span class="muted" style="font-size:12px" data-i18n="ep_acct">Account</span>　plant@emoji.com</div>
+      <button class="btn" onclick="toast(t('t_saved'))" data-i18n="g_save">Save</button>
+    </div>
+
+    <div id="help" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="page-title" data-i18n="hp_title">📞 Help &amp; Support</div>
+      <div class="card"><div class="faq"><div class="q" onclick="faq(this)"><span data-i18n="hp_1q">Device won't pair?</span><span>▾</span></div>
+        <div class="a" data-i18n="hp_1a">Restart the monitor (long-press 3s), keep it within 1 m of your phone, make sure Bluetooth is granted, then rescan.</div></div>
+        <div class="faq"><div class="q" onclick="faq(this)"><span data-i18n="hp_2q">How do points &amp; coupons work?</span><span>▾</span></div>
+        <div class="a" data-i18n="hp_2a">Earn points by binding, inviting friends and daily check-ins. Redeem them for shop coupons or a VIP trial — applied automatically at checkout.</div></div>
+        <div class="faq"><div class="q" onclick="faq(this)"><span data-i18n="hp_3q">How do I cancel my subscription?</span><span>▾</span></div>
+        <div class="a" data-i18n="hp_3a">Go to iOS Settings → Apple ID → Subscriptions → plantemoji → Cancel. VIP stays active until the period ends.</div></div>
+        <div class="faq" style="border-bottom:none"><div class="q" onclick="faq(this)"><span data-i18n="hp_4q">Sensor data looks wrong?</span><span>▾</span></div>
+        <div class="a" data-i18n="hp_4a">Use "Sync Sensor" on the home screen. If values stay off, re-calibrate in Device Management → Firmware.</div></div></div>
+      <button class="btn ghost" onclick="toast(t('t_cs'))" data-i18n="hp_contact">💬 Contact support (in-app message)</button>
+    </div>
+
+    <div id="about" class="nav-screen hidden">
+      <button class="backbtn" onclick="goBack()">‹ <span data-i18n="g_back">Back</span></button>
+      <div class="ok-hero" style="padding-top:8px"><div style="font-size:64px">🪴</div>
+        <div style="font-weight:800;font-size:20px;margin-top:6px">plantemoji</div>
+        <div class="muted" data-i18n="ab_ver">Version 1.0.0 (build 26)</div></div>
+      <div class="card">
+        <div class="menu" style="padding:12px 2px" onclick="toast(t('t_terms'))"><span class="mi">📄</span><span data-i18n="ab_terms">User Agreement</span><span class="ar">›</span></div>
+        <div class="menu" style="padding:12px 2px" onclick="toast(t('t_priv'))"><span class="mi">🔒</span><span data-i18n="ab_priv">Privacy Policy</span><span class="ar">›</span></div>
+        <div class="menu" style="padding:12px 2px" onclick="toast(t('t_lic'))"><span class="mi">⚖️</span><span data-i18n="ab_lic">Open-source licences</span><span class="ar">›</span></div>
+        <div class="menu" style="padding:12px 2px" onclick="toast(t('t_rate'))"><span class="mi">⭐</span><span data-i18n="ab_rate">Rate us on the App Store</span><span class="ar">›</span></div>
+      </div>
+      <p class="muted" style="text-align:center;font-size:12px" data-i18n="ab_note">© 2026 plantemoji · Making every plant smile 😊</p>
+    </div>
+
+    </div><!-- /screen-content -->
+    <div class="tabbar">
+      <div class="tab active" onclick="openMonitor(this)"><span class="ti">🌿</span><span data-i18n="tab_monitor">Monitor</span></div>
+      <div class="tab" onclick="tab('mall',this)"><span class="ti">🛒</span><span data-i18n="tab_shop">Shop</span></div>
+      <div class="tab" onclick="tab('profile',this)"><span class="ti">👤</span><span data-i18n="tab_me">Me</span></div>
+    </div>
+    <div class="toast" id="toast"></div>
+
+    <div class="drawer-overlay" id="dwOverlay" onclick="closeDrawer()"></div>
+    <div class="drawer" id="drawer">
+      <h1 data-i18n="dw_title">Settings</h1>
+      <div class="dw-sec" data-i18n="dw_sec">General Settings</div>
+      <div class="dw-row" onclick="toast(t('t_acct'))"><span class="di">👤</span><span data-i18n="dw_mail">plant@emoji.com</span></div>
+      <div class="dw-row" onclick="openLang()"><span class="di">🌐</span><span data-i18n="dw_lang">Language</span><span class="dv" id="langCur">English ›</span></div>
+      <div class="dw-row" onclick="toast(t('t_unit'))"><span class="di">🌡️</span><span data-i18n="dw_temp">Temperature</span><span class="dv">°C ›</span></div>
+      <div class="dw-row" onclick="go('subscribe');closeDrawer()"><span class="di">👑</span><span data-i18n="dw_acct">Account</span><span class="dv">›</span></div>
+      <div class="dw-row" onclick="go('pushset');closeDrawer()"><span class="di">🔔</span><span data-i18n="dw_notif">Notifications</span><span class="dv">›</span></div>
+      <div class="dw-row" onclick="go('device');closeDrawer()"><span class="di">🪴</span><span data-i18n="dw_dev">Devices</span><span class="dv">›</span></div>
+      <div class="dw-row" onclick="toast(t('t_cache'))"><span class="di">🗑️</span><span data-i18n="dw_cache">Clear Cache</span><span class="dv">›</span></div>
+      <div class="dw-row" onclick="toast(t('t_delacct'))"><span class="di">🚫</span><span data-i18n="dw_del">Delete Account</span><span class="dv">›</span></div>
+      <button class="dw-signout" onclick="closeDrawer();resetBind()" data-i18n="signout">Sign Out</button>
+    </div>
+
+    <div class="sheet hidden" id="langSheet">
+      <div class="sheet-card">
+        <div class="sheet-title" data-i18n="lang_title">Language</div>
+        <div class="lang-opt" data-lang="en" onclick="setLang('en')">English<span class="ck">✓</span></div>
+        <div class="lang-opt" data-lang="de" onclick="setLang('de')">Deutsch<span class="ck">✓</span></div>
+        <div class="lang-opt" data-lang="fr" onclick="setLang('fr')">Français<span class="ck">✓</span></div>
+        <div class="lang-opt" data-lang="es" onclick="setLang('es')">Español<span class="ck">✓</span></div>
+        <div class="lang-opt" data-lang="zh" onclick="setLang('zh')">中文<span class="ck">✓</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const screens=['onboard','home','diagnosis','exchange','mall','product','cart','checkout','subscribe','subpay','profile','bind','pushset','invite','messages',
+    'scan','bind_ok','device','history','diag_report','diag_history','orders','order_detail','address','address_edit','pay_result','sub_manage','points','coupons','edit_profile','help','about'];
+  let bound=false, cur='onboard', navStack=[];
+  function go(id,push=true){ if(push&&cur&&cur!==id) navStack.push(cur);
+    screens.forEach(s=>document.getElementById(s).classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden'); cur=id; }
+  function goBack(){ const prev=navStack.pop(); go(prev||'home',false); }
+  function enterHome(){ navStack=[]; bound=true;
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelector('.tabbar .tab').classList.add('active'); go('home',false); }
+  function tab(id,el){ navStack=[]; document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+    el.classList.add('active'); go(id,false); }
+  function openMonitor(el){ navStack=[]; document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    el.classList.add('active'); go(bound?'home':'onboard',false); }
+  function doBind(){ bound=true; navStack=[]; toast(t('t_bind_ok')); go('bind_ok',false); }
+  function resetBind(){ bound=false; navStack=[]; toast(t('t_reset'));
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    document.querySelector('.tabbar .tab').classList.add('active'); go('onboard',false); }
+  function seg(el){ el.parentElement.querySelectorAll('div').forEach(d=>d.classList.remove('on')); el.classList.add('on'); }
+  function sw(el){ el.classList.toggle('on'); }
+  function chip(el){ el.parentElement.querySelectorAll('.chip').forEach(c=>c.classList.remove('on')); el.classList.add('on'); }
+  function faq(q){ q.parentElement.classList.toggle('open'); }
+  let tt;
+  function toast(m){ const el=document.getElementById('toast'); el.textContent=m; el.classList.add('show');
+    clearTimeout(tt); tt=setTimeout(()=>el.classList.remove('show'),1600); }
+  function openDrawer(){ document.getElementById('drawer').classList.add('show');
+    document.getElementById('dwOverlay').classList.add('show'); }
+  function closeDrawer(){ document.getElementById('drawer').classList.remove('show');
+    document.getElementById('dwOverlay').classList.remove('show'); }
+  function openLang(){ document.getElementById('langSheet').classList.remove('hidden'); }
+  function closeLang(){ document.getElementById('langSheet').classList.add('hidden'); }
+  // ===== i18n =====
+  const LANGS={en:'English',de:'Deutsch',fr:'Français',es:'Español',zh:'中文'};
+  let lang='en';
+  const I18N={
+  zh:{
+    tab_monitor:'监测',tab_shop:'商城',tab_me:'我的',
+    ob_title:'🌱 欢迎使用 plantemoji',ob_name:'你的植物守护助手',ob_badge:'尚未绑定设备',
+    ob_slogan:'🌿 史无前例的沉浸式植物养护体验 —— 当科技读懂植物的每一次呼吸，重新定义你与绿植的连接。',
+    ob_card_title:'🔌 绑定监测仪后，你将获得',
+    ob_f1:'实时温湿度 + 土壤水分，手机随时查看',ob_f2:'emoji 植物心情，状态一眼看懂',
+    ob_f3:'智能浇水提醒，再也不忘照顾',ob_f4:'AI 诊断 + 绑定即送 100 积分好礼',
+    ob_btn:'立即绑定设备',ob_buy:'🛒 还没有设备？立即购买 $49.9',ob_note:'需蓝牙连接 plantemoji 监测仪 · 绑定全程约 1 分钟',
+    pts:'🌟 1280 积分',hm_bound:'✅ 已绑定 · plantemoji_3C2A',hm_manage:'管理 ›',hm_title:'🌿 我的植物',
+    hm_plant:'客厅 · 仙人掌小绿',hm_status:'状态：健康愉悦',
+    hm_temp_l:'环境温度',hm_temp_v:'适宜',hm_soil_l:'土壤湿度',hm_soil_v:'偏干·建议浇水',
+    hm_dx_t:'🩺 AI 诊断',hm_dx_left:'本月剩余 4 次',
+    hm_dx_p:'土壤湿度偏低，未来 2 天无需浇水；光照充足，状态良好。点击查看完整诊断报告。',
+    hm_water_t:'⏰ 浇水提醒',hm_water_pill:'每天 09:00',
+    hm_water_p:'已规划浇水节奏。升级会员解锁「智能动态提醒」与多设备联动。',
+    hm_sync:'🔄 同步传感器',t_sync:'已同步最新传感器数据',demo_reset:'演示：重置为未绑定',t_reset:'已重置为未绑定',
+    t_bind_ok:'绑定成功 +100 积分 🎉',
+    dx_title:'🩺 诊断报告',dx_plant:'仙人掌小绿',dx_score_l:'综合评分',
+    dx_env_t:'🌡️ 环境',dx_env_p:'温度 24°C 适宜；湿度 45% 略低，建议喷雾增湿。',
+    dx_water_t:'💧 水分',dx_water_p:'土壤湿度 45%，处于「偏干」区间。预计 2 天后达到需浇水阈值。',
+    dx_light_t:'☀️ 光照',dx_light_p:'今日累计光照充足，无需补光。',
+    dx_tips_t:'💡 养护建议',dx_tips_p:'① 本周末少量浇水 30ml；② 移至南向窗台可提升 15% 活力；③ 暂无病虫害风险。',
+    dx_up:'🔓 升级会员 · 解锁专家诊断',
+    ex_title:'🎁 积分兑换',c1_name:'满 39 减 5 券',c2_name:'满 99 减 15 券',c3_name:'满 199 减 30 券',
+    c_cond:'商城通用',c1_btn:'500 积分',c2_btn:'1200 积分',c3_btn:'2000 积分',c4_btn:'800 积分',
+    c4_name:'会员体验卡',c4_cond:'解锁全部诊断',
+    t_ex_ok:'兑换成功，已存入卡包',t_pts_low:'积分不足，继续攒吧',
+    mall_title:'🛒 严选商城',mh_sub:'史无前例的沉浸式植物养护体验',
+    mh_f1:'📡 温湿度 + 土壤水分',mh_f2:'🔋 续航约 6 个月',mh_f3:'📶 蓝牙直连手机',mh_f4:'💧 智能浇水提醒',
+    mh_buy:'立即购买 $49.9',mh_detail:'查看产品详情 ›',mall_sec:'🛍️ 配套好物',
+    seg1:'智能硬件',seg2:'盆器花艺',seg3:'肥料药剂',
+    p1_name:'监测仪 Pro',p_pts1:'可用 1200 积分抵 ¥12',p2_name:'自吸水花盆',p_pts2:'可用 800 积分抵 ¥8',
+    p3_name:'营养液套装',p_pts3:'可用 300 积分抵 ¥3',p4_name:'备用电池',p_pts4:'可用 200 积分抵 ¥2',
+    pr_title:'🛍️ 商品详情',medal:'XXX<br>获奖',pr_pill:'🌟 积分可抵 ¥12',
+    pr_desc:'高精度温湿度 + 土壤水分三合一传感器，蓝牙直连，emoji 实时反馈植物心情。续航 6 个月。',
+    pr_coupon_t:'🎟️ 使用优惠券',pr_coupon_v:'满39减5 可用 ›',pr_pts_t:'🌟 积分抵扣',pr_pts_v:'1200 积分 → 抵 ¥12',
+    pr_cart:'加入购物车',pr_buy:'立即购买',t_buy_now:'立即购买 → 结算',
+    cart_title:'🛒 购物车',cart_sub_l:'商品合计',cart_cp_l:'优惠券（满39减5）',cart_pts_l:'积分抵扣（1200积分）',
+    cart_total_l:'实付',cart_btn:'去结算',t_qm:'数量 -1',t_qp:'数量 +1',
+    co_title:'✅ 确认订单',co_addr_l:'收货信息',co_addr_n:'🧑‍🌾 植物达人 · 138****8888',
+    co_addr_v:'深圳市南山区科技园 xx 路 1 号',co_items_t:'🛍️ 商品',co_items_n:'共 2 件',
+    co_items_v:'监测仪 Pro ×1 · 营养液套装 ×1',co_cp_t:'🎟️ 优惠券',co_cp_v:'满39减5 ›',
+    co_pts_t:'🌟 积分抵扣',co_pts_v:'-¥12（1200积分）',co_pay_t:'💳 支付方式',
+    co_pay_v:'App Store 内购（IAP）· 安全合规',co_total_l:'实付',co_pay_btn:'立即支付',t_iap_pay:'唤起 Apple IAP 支付…',
+    sub_title:'👑 会员订阅',sub_intro:'免费版永久可用，会员解锁无限诊断与智能提醒。',
+    plan_f:'🌱 免费版',plan_f_badge:'当前',
+    sf1:'基础温湿度监测 + emoji 状态',sf2:'每日固定时间浇水提醒',sf3:'每月仅 5 次 AI 诊断',sf4:'无动态智能提醒 / 多设备',
+    plan_v:'👑 会员版',vip_price:'¥18/月 · ¥168/年',
+    vf1:'无限次 AI 深度诊断',vf2:'智能动态浇水提醒（按天气/湿度）',vf3:'多设备 / 多植物管理',
+    vf4:'专家在线答疑 + 养护日历',vf5:'商城会员专享折扣',vip_tag:'推荐',sub_btn:'立即升级',
+    sp_title:'👑 开通会员',sp_seg1:'连续包月 ¥18',sp_seg2:'连续包年 ¥168',sp_ben_t:'👑 会员版权益',
+    sp_b1:'无限 AI 诊断 + 动态提醒',sp_b2:'多设备管理与养护日历',sp_b3:'解锁高阶权益',
+    sp_note:'订阅通过 App Store IAP 自动续费，可随时在设置中取消。',
+    sp_due_l:'需支付',sp_pay_btn:'确认订阅',t_iap_sub:'唤起 Apple IAP 订阅…',
+    pf_title:'👤 我的',pf_name:'植物达人',pf_plan:"免费版 · <span style='color:var(--gold)'>🌟1280 积分</span>",
+    pf_up:'升级 ›',stat_pts_l:'我的积分',stat_cp_l:'我的优惠券',
+    m_bind:'设备绑定 / 注册',m_exchange:'积分兑换',m_invite:'邀请好友',m_mall:'严选商城',
+    m_subscribe:'会员订阅',m_messages:'消息中心',m_pushset:'推送设置',m_help:'帮助与客服',t_help:'客服原型占位',
+    bd_title:'🔗 绑定设备',bd_intro:'连接你的 plantemoji 监测仪，注册账号后即可享受完整守护（绑定送 100 积分）。',
+    bd_sig1:'信号强 · 电量 86%',bd_ready:'可连接',bd_sig2:'信号弱',bd_far:'较远',
+    bd_phone_l:'手机号',bd_code_l:'验证码',bd_sendcode:'获取验证码',t_code_sent:'验证码已发送',bd_btn:'连接并注册',
+    ps_title:'⚙️ 推送设置',ps_b1_t:'🔔 行为提醒',ps_b1_d:'浇水 / 土壤预警（产品核心，建议开启）',
+    ps_b2_t:'🛒 营销推送',ps_b2_d:'每周精选好物（周定量频控）',ps_b3_t:'👑 会员促销',ps_b3_d:'限时折扣（仅会员相关）',
+    ps_note:'合规提示：营销类推送默认关闭或低频，用户可一键关闭；行为类为产品价值本身，免费版亦提供。',
+    inv_title:'👥 邀请好友',inv_t:'邀请好友得 150 积分',inv_d:'好友注册并绑定设备，双方各得奖励',
+    inv_code:'我的邀请码：PLANT-88X2',sh_wechat:'微信',sh_moments:'朋友圈',sh_copy:'复制链接',
+    inv_poster:'生成专属海报',t_sh_w:'分享到微信',t_sh_m:'分享到朋友圈',t_copy:'链接已复制',t_poster:'海报已生成',
+    msg_title:'🔔 消息中心',mg1_t:'欢迎使用 plantemoji！',
+    mg1_d:'完成设备绑定，开启植物守护之旅。绑定即送 100 积分～',
+    mg2_t:'⏰ 该浇水啦',mg2_d:'「仙人掌小绿」土壤偏干，建议今天给 30ml 水。',
+    mg3_t:'本周精选 · 养护好物',mg3_d:'营养液套装限时 8 折，会员再享专属价。',
+    mg4_t:'👑 会员限时 5 折',mg4_d:'升级年会员立省 ¥48，解锁无限诊断。',
+    dw_title:'设置',dw_sec:'通用设置',dw_lang:'语言',dw_temp:'温度单位',dw_acct:'账户',dw_notif:'通知',
+    dw_mail:'plant@emoji.com',dw_fab:'显示悬浮助手',dw_dev:'设备管理',dw_cache:'清除缓存',dw_del:'注销账号',signout:'退出登录',
+    t_acct:'账号中心（原型占位）',t_unit:'温度单位切换 °C / °F',t_cache:'缓存已清除',
+    t_delacct:'注销账号需二次确认（原型占位）',t_fab_hi:'😊 hi～植物小助手在你身边',
+    t_fab_off:'悬浮助手已隐藏',t_fab_on:'悬浮助手已显示',lang_title:'语言'
+  },
+  en:{
+    tab_monitor:'Monitor',tab_shop:'Shop',tab_me:'Me',
+    ob_title:'🌱 Welcome to plantemoji',ob_name:"Your plant's guardian",ob_badge:'Device not bound',
+    ob_slogan:'🌿 An unprecedented immersive plant-care experience — technology that reads every breath of your plants, redefining your connection with greenery.',
+    ob_card_title:"🔌 After binding your monitor, you'll get",
+    ob_f1:'Real-time temp, humidity & soil moisture, anytime on your phone',ob_f2:'Emoji plant moods — status at a glance',
+    ob_f3:'Smart watering reminders — never forget again',ob_f4:'AI diagnosis + 100 bonus points on binding',
+    ob_btn:'Bind Device Now',ob_buy:'🛒 No device yet? Buy now for $49.9',ob_note:'Connects to your plantemoji monitor via Bluetooth · takes about 1 minute',
+    pts:'🌟 1280 pts',hm_bound:'✅ Bound · plantemoji_3C2A',hm_manage:'Manage ›',hm_title:'🌿 My Plant',
+    hm_plant:'Living Room · Cactus Green',hm_status:'Status: Happy & Healthy',
+    hm_temp_l:'Room Temperature',hm_temp_v:'Good',hm_soil_l:'Soil Moisture',hm_soil_v:'Dry · water soon',
+    hm_dx_t:'🩺 AI Diagnosis',hm_dx_left:'4 left this month',
+    hm_dx_p:'Soil is a bit dry — no watering needed for 2 days; light is good. Tap for the full report.',
+    hm_water_t:'⏰ Watering Reminder',hm_water_pill:'Daily 09:00',
+    hm_water_p:'Your watering schedule is set. Go VIP for smart dynamic alerts & multi-device.',
+    hm_sync:'🔄 Sync Sensor',t_sync:'Sensor data synced',demo_reset:'Demo: reset to unbound',t_reset:'Reset to unbound state',
+    t_bind_ok:'Bound! +100 points 🎉',
+    dx_title:'🩺 Diagnosis Report',dx_plant:'Cactus Green',dx_score_l:'Overall Score',
+    dx_env_t:'🌡️ Environment',dx_env_p:'24°C — comfortable; humidity 45% is a bit low, misting recommended.',
+    dx_water_t:'💧 Water',dx_water_p:'Soil moisture 45% — on the dry side. Watering threshold in ~2 days.',
+    dx_light_t:'☀️ Light',dx_light_p:'Plenty of light today — no extra lighting needed.',
+    dx_tips_t:'💡 Care Tips',dx_tips_p:'① Water 30ml this weekend; ② a south-facing windowsill boosts vitality by 15%; ③ no pest risk.',
+    dx_up:'🔓 Go VIP · Unlock expert diagnosis',
+    ex_title:'🎁 Points Redemption',c1_name:'¥5 off ¥39+',c2_name:'¥15 off ¥99+',c3_name:'¥30 off ¥199+',
+    c_cond:'Storewide',c1_btn:'500 pts',c2_btn:'1200 pts',c3_btn:'2000 pts',c4_btn:'800 pts',
+    c4_name:'7-day VIP Trial',c4_cond:'Unlock all diagnoses',
+    t_ex_ok:'Redeemed! Saved to your coupons',t_pts_low:'Not enough points — keep earning!',
+    mall_title:'🛒 Shop',mh_sub:'An unprecedented plant-care experience',
+    mh_f1:'📡 Temp · humidity · soil',mh_f2:'🔋 ~6-month battery',mh_f3:'📶 Bluetooth to phone',mh_f4:'💧 Smart watering alerts',
+    mh_buy:'Buy Now · $49.9',mh_detail:'View details ›',mall_sec:'🛍️ Accessories',
+    seg1:'Smart Devices',seg2:'Pots & Decor',seg3:'Nutrition & Care',
+    p1_name:'Monitor Pro',p_pts1:'1200 pts = ¥12 off',p2_name:'Self-watering Pot',p_pts2:'800 pts = ¥8 off',
+    p3_name:'Nutrient Kit',p_pts3:'300 pts = ¥3 off',p4_name:'Spare Battery',p_pts4:'200 pts = ¥2 off',
+    pr_title:'🛍️ Product Details',medal:'Award<br>Winner',pr_pill:'🌟 Points save ¥12',
+    pr_desc:'3-in-1 high-precision sensor (temp, humidity, soil moisture) with Bluetooth and live emoji moods. 6-month battery.',
+    pr_coupon_t:'🎟️ Coupons',pr_coupon_v:'¥5 off ¥39+ ›',pr_pts_t:'🌟 Points Discount',pr_pts_v:'1200 pts → ¥12 off',
+    pr_cart:'Add to Cart',pr_buy:'Buy Now',t_buy_now:'Buy now → checkout',
+    cart_title:'🛒 Cart',cart_sub_l:'Subtotal',cart_cp_l:'Coupon (¥5 off ¥39+)',cart_pts_l:'Points (1200)',
+    cart_total_l:'Total',cart_btn:'Checkout',t_qm:'Qty −1',t_qp:'Qty +1',
+    co_title:'✅ Confirm Order',co_addr_l:'Shipping Info',co_addr_n:'🧑‍🌾 Plant Lover · 138****8888',
+    co_addr_v:'1 XX Road, Science Park, Nanshan, Shenzhen',co_items_t:'🛍️ Items',co_items_n:'2 items',
+    co_items_v:'Monitor Pro ×1 · Nutrient Kit ×1',co_cp_t:'🎟️ Coupon',co_cp_v:'¥5 off ¥39+ ›',
+    co_pts_t:'🌟 Points Discount',co_pts_v:'−¥12 (1200 pts)',co_pay_t:'💳 Payment',
+    co_pay_v:'App Store IAP · secure & compliant',co_total_l:'Total',co_pay_btn:'Pay Now',t_iap_pay:'Launching Apple IAP…',
+    sub_title:'👑 Membership',sub_intro:'Free plan is free forever. VIP unlocks unlimited diagnoses & smart alerts.',
+    plan_f:'🌱 Free',plan_f_badge:'Current',
+    sf1:'Basic temp/humidity monitoring + emoji status',sf2:'Fixed daily watering reminder',sf3:'Only 5 AI diagnoses per month',sf4:'No smart dynamic alerts / multi-device',
+    plan_v:'👑 VIP',vip_price:'¥18/mo · ¥168/yr',
+    vf1:'Unlimited in-depth AI diagnoses',vf2:'Smart dynamic watering alerts (weather & humidity aware)',vf3:'Multi-device / multi-plant management',
+    vf4:'Expert Q&A + care calendar',vf5:'Exclusive shop discounts',vip_tag:'Popular',sub_btn:'Upgrade Now',
+    sp_title:'👑 Get VIP',sp_seg1:'Monthly ¥18',sp_seg2:'Yearly ¥168',sp_ben_t:'👑 VIP Benefits',
+    sp_b1:'Unlimited AI diagnosis + dynamic alerts',sp_b2:'Multi-device management & care calendar',sp_b3:'Unlock premium perks',
+    sp_note:'Subscriptions auto-renew via App Store IAP. Cancel anytime in Settings.',
+    sp_due_l:'Due',sp_pay_btn:'Subscribe',t_iap_sub:'Launching Apple IAP subscription…',
+    pf_title:'👤 Me',pf_name:'Plant Lover',pf_plan:"Free · <span style='color:var(--gold)'>🌟1280 pts</span>",
+    pf_up:'Upgrade ›',stat_pts_l:'My Points',stat_cp_l:'My Coupons',
+    m_bind:'Device Binding',m_exchange:'Points Redemption',m_invite:'Invite Friends',m_mall:'Shop',
+    m_subscribe:'Membership',m_messages:'Messages',m_pushset:'Notification Settings',m_help:'Help & Support',t_help:'Support (prototype placeholder)',
+    bd_title:'🔗 Bind Device',bd_intro:'Connect your plantemoji monitor and register to unlock full protection (+100 points).',
+    bd_sig1:'Strong signal · 86% battery',bd_ready:'Ready',bd_sig2:'Weak signal',bd_far:'Too far',
+    bd_phone_l:'Phone',bd_code_l:'Code',bd_sendcode:'Send code',t_code_sent:'Code sent',bd_btn:'Connect & Register',
+    ps_title:'⚙️ Notifications',ps_b1_t:'🔔 Activity Alerts',ps_b1_d:'Watering & soil alerts (core feature, recommended)',
+    ps_b2_t:'🛒 Marketing',ps_b2_d:'Weekly picks (rate-limited)',ps_b3_t:'👑 VIP Offers',ps_b3_d:'Limited-time deals (VIP only)',
+    ps_note:'Compliance note: marketing pushes are off/low-frequency by default and can be disabled; activity alerts are the core product value, free for all.',
+    inv_title:'👥 Invite Friends',inv_t:'Invite friends, earn 150 pts',inv_d:'When your friend registers & binds a device, you both earn rewards',
+    inv_code:'My invite code: PLANT-88X2',sh_wechat:'WeChat',sh_moments:'Moments',sh_copy:'Copy Link',
+    inv_poster:'Create Poster',t_sh_w:'Shared to WeChat',t_sh_m:'Shared to Moments',t_copy:'Link copied',t_poster:'Poster created',
+    msg_title:'🔔 Messages',mg1_t:'Welcome to plantemoji!',
+    mg1_d:'Bind your device to start your plant journey — 100 bonus points included!',
+    mg2_t:'⏰ Time to water',mg2_d:"Cactus Green's soil is dry — give it 30ml today.",
+    mg3_t:"This week's picks",mg3_d:'Nutrient Kit 20% off for a limited time — extra VIP savings.',
+    mg4_t:'👑 VIP 50% off',mg4_d:'Yearly VIP saves ¥48 and unlocks unlimited diagnoses.',
+    dw_title:'Settings',dw_sec:'General Settings',dw_lang:'Language',dw_temp:'Temperature',dw_acct:'Account',dw_notif:'Notifications',
+    dw_mail:'plant@emoji.com',dw_fab:'Show floating assistant',dw_dev:'Devices',dw_cache:'Clear Cache',dw_del:'Delete Account',signout:'Sign Out',
+    t_acct:'Account center (prototype placeholder)',t_unit:'Temperature unit °C / °F',t_cache:'Cache cleared',
+    t_delacct:'Account deletion needs confirmation (prototype)',t_fab_hi:'😊 hi~ your plant buddy is here',
+    t_fab_off:'Assistant hidden',t_fab_on:'Assistant shown',lang_title:'Language'
+  }
+  ,
+  de:{
+    tab_monitor:'Monitor',tab_shop:'Shop',tab_me:'Ich',
+    ob_title:'🌱 Willkommen bei plantemoji',ob_name:'Der Beschützer deiner Pflanzen',ob_badge:'Gerät nicht gekoppelt',
+    ob_slogan:'🌿 Ein beispielloses immersives Pflanzen-Pflegeerlebnis — Technologie, die jeden Atemzug deiner Pflanzen versteht und deine Verbindung zur Natur neu definiert.',
+    ob_card_title:'🔌 Nach dem Koppeln deines Monitors erhältst du',
+    ob_f1:'Echtzeit-Temperatur, Luftfeuchtigkeit & Bodenfeuchte, jederzeit auf dem Handy',ob_f2:'Emoji-Pflanzenstimmung — Status auf einen Blick',
+    ob_f3:'Intelligente Gießerinnerungen — nie wieder vergessen',ob_f4:'KI-Diagnose + 100 Bonuspunkte beim Koppeln',
+    ob_btn:'Jetzt Gerät koppeln',ob_buy:'🛒 Noch kein Gerät? Jetzt für $49.9 kaufen',ob_note:'Bluetooth-Verbindung zum plantemoji-Monitor · dauert ca. 1 Minute',
+    pts:'🌟 1280 Pkt',hm_bound:'✅ Gekoppelt · plantemoji_3C2A',hm_manage:'Verwalten ›',hm_title:'🌿 Meine Pflanzen',
+    hm_plant:'Wohnzimmer · Kaktus Grün',hm_status:'Status: Glücklich & gesund',
+    hm_temp_l:'Raumtemperatur',hm_temp_v:'Gut',hm_soil_l:'Bodenfeuchte',hm_soil_v:'Trocken · bald gießen',
+    hm_dx_t:'🩺 KI-Diagnose',hm_dx_left:'4 übrig diesen Monat',
+    hm_dx_p:'Boden etwas zu trocken — 2 Tage kein Gießen nötig; Licht gut. Tippe für den vollständigen Bericht.',
+    hm_water_t:'⏰ Gießerinnerung',hm_water_pill:'Täglich 09:00',
+    hm_water_p:'Dein Gießplan steht. VIP für smarte dynamische Erinnerungen & Multi-Gerät.',
+    hm_sync:'🔄 Sensor synchronisieren',t_sync:'Sensordaten synchronisiert',demo_reset:'Demo: Auf ungekoppelt zurücksetzen',t_reset:'Auf ungekoppelt zurückgesetzt',
+    t_bind_ok:'Gekoppelt! +100 Punkte 🎉',
+    dx_title:'🩺 Diagnosebericht',dx_plant:'Kaktus Grün',dx_score_l:'Gesamtbewertung',
+    dx_env_t:'🌡️ Umgebung',dx_env_p:'24°C — angenehm; Luftfeuchtigkeit 45% etwas niedrig, Besprühen empfohlen.',
+    dx_water_t:'💧 Wasser',dx_water_p:'Bodenfeuchte 45% — eher trocken. Gießschwelle in ca. 2 Tagen.',
+    dx_light_t:'☀️ Licht',dx_light_p:'Heute viel Licht — keine Zusatzbeleuchtung nötig.',
+    dx_tips_t:'💡 Pflegetipps',dx_tips_p:'① Wochenende 30ml gießen; ② Südfenster erhöht die Vitalität um 15%; ③ keine Schädlingsgefahr.',
+    dx_up:'🔓 VIP werden · Experten-Diagnose freischalten',
+    ex_title:'🎁 Punkte einlösen',c1_name:'¥5 Rabatt ab ¥39',c2_name:'¥15 Rabatt ab ¥99',c3_name:'¥30 Rabatt ab ¥199',
+    c_cond:'Ganzer Shop',c1_btn:'500 Pkt',c2_btn:'1200 Pkt',c3_btn:'2000 Pkt',c4_btn:'800 Pkt',
+    c4_name:'7-Tage-VIP-Test',c4_cond:'Alle Diagnosen freischalten',
+    t_ex_ok:'Eingelöst! In deinen Gutscheinen gespeichert',t_pts_low:'Nicht genug Punkte — sammle weiter!',
+    mall_title:'🛒 Shop',mh_sub:'Ein beispielloses Pflanzen-Pflegeerlebnis',
+    mh_f1:'📡 Temp · Feuchte · Boden',mh_f2:'🔋 ca. 6 Monate Akku',mh_f3:'📶 Bluetooth zum Handy',mh_f4:'💧 Smarte Gieß-Alerts',
+    mh_buy:'Jetzt kaufen · $49.9',mh_detail:'Details ansehen ›',mall_sec:'🛍️ Zubehör',
+    seg1:'Smart Devices',seg2:'Töpfe & Dekor',seg3:'Pflege & Dünger',
+    p1_name:'Monitor Pro',p_pts1:'1200 Pkt = ¥12 Rabatt',p2_name:'Selbstbewässernder Topf',p_pts2:'800 Pkt = ¥8 Rabatt',
+    p3_name:'Nährstoff-Set',p_pts3:'300 Pkt = ¥3 Rabatt',p4_name:'Ersatzakku',p_pts4:'200 Pkt = ¥2 Rabatt',
+    pr_title:'🛍️ Produktdetails',medal:'Award<br>Gewinner',pr_pill:'🌟 Punkte sparen ¥12',
+    pr_desc:'3-in-1-Hochpräzisionssensor (Temperatur, Luftfeuchte, Bodenfeuchte) mit Bluetooth und Live-Emoji-Stimmung. 6 Monate Akku.',
+    pr_coupon_t:'🎟️ Gutscheine',pr_coupon_v:'¥5 ab ¥39 ›',pr_pts_t:'🌟 Punktabzug',pr_pts_v:'1200 Pkt → ¥12 Rabatt',
+    pr_cart:'In den Warenkorb',pr_buy:'Jetzt kaufen',t_buy_now:'Sofortkauf → Kasse',
+    cart_title:'🛒 Warenkorb',cart_sub_l:'Zwischensumme',cart_cp_l:'Gutschein (¥5 ab ¥39)',cart_pts_l:'Punktabzug (1200)',
+    cart_total_l:'Gesamt',cart_btn:'Zur Kasse',t_qm:'Menge −1',t_qp:'Menge +1',
+    co_title:'✅ Bestellung bestätigen',co_addr_l:'Lieferinformationen',co_addr_n:'🧑‍🌾 Pflanzenfreund · 138****8888',
+    co_addr_v:'Musterstraße 1, Science Park, Nanshan, Shenzhen',co_items_t:'🛍️ Artikel',co_items_n:'2 Artikel',
+    co_items_v:'Monitor Pro ×1 · Nährstoff-Set ×1',co_cp_t:'🎟️ Gutschein',co_cp_v:'¥5 ab ¥39 ›',
+    co_pts_t:'🌟 Punktabzug',co_pts_v:'−¥12 (1200 Pkt)',co_pay_t:'💳 Zahlung',
+    co_pay_v:'App Store IAP · sicher & konform',co_total_l:'Gesamt',co_pay_btn:'Jetzt zahlen',t_iap_pay:'Apple IAP wird gestartet…',
+    sub_title:'👑 Mitgliedschaft',sub_intro:'Der Gratis-Plan ist dauerhaft kostenlos. VIP schaltet unbegrenzte Diagnosen & smarte Alerts frei.',
+    plan_f:'🌱 Gratis',plan_f_badge:'Aktuell',
+    sf1:'Basis-Monitoring von Temperatur/Feuchte + Emoji-Status',sf2:'Tägliche Gießerinnerung zur festen Zeit',sf3:'Nur 5 KI-Diagnosen pro Monat',sf4:'Keine smarten dynamischen Alerts / Multi-Gerät',
+    plan_v:'👑 VIP',vip_price:'¥18/Mon. · ¥168/Jahr',
+    vf1:'Unbegrenzte KI-Tiefendiagnosen',vf2:'Smarte dynamische Gieß-Alerts (Wetter- & Feuchte-bewusst)',vf3:'Multi-Gerät / Multi-Pflanzen-Verwaltung',
+    vf4:'Experten-Fragen + Pflegekalender',vf5:'Exklusive Shop-Rabatte',vip_tag:'Beliebt',sub_btn:'Jetzt upgraden',
+    sp_title:'👑 VIP aktivieren',sp_seg1:'Monatlich ¥18',sp_seg2:'Jährlich ¥168',sp_ben_t:'👑 VIP-Vorteile',
+    sp_b1:'Unbegrenzte KI-Diagnose + dynamische Alerts',sp_b2:'Multi-Gerät-Verwaltung & Pflegekalender',sp_b3:'Premium-Vorteile freischalten',
+    sp_note:'Abos verlängern sich automatisch über App Store IAP. Jederzeit in den Einstellungen kündbar.',
+    sp_due_l:'Fällig',sp_pay_btn:'Abonnieren',t_iap_sub:'Apple IAP-Abo wird gestartet…',
+    pf_title:'👤 Ich',pf_name:'Pflanzenfreund',pf_plan:"Gratis · <span style='color:var(--gold)'>🌟1280 Pkt</span>",
+    pf_up:'Upgrade ›',stat_pts_l:'Meine Punkte',stat_cp_l:'Meine Gutscheine',
+    m_bind:'Gerät koppeln',m_exchange:'Punkte einlösen',m_invite:'Freunde einladen',m_mall:'Shop',
+    m_subscribe:'Mitgliedschaft',m_messages:'Nachrichten',m_pushset:'Benachrichtigungen',m_help:'Hilfe & Support',t_help:'Support (Prototyp-Platzhalter)',
+    bd_title:'🔗 Gerät koppeln',bd_intro:'Verbinde deinen plantemoji-Monitor und registriere dich für den vollen Schutz (+100 Punkte).',
+    bd_sig1:'Starkes Signal · 86% Akku',bd_ready:'Bereit',bd_sig2:'Schwaches Signal',bd_far:'Zu weit',
+    bd_phone_l:'Telefon',bd_code_l:'Code',bd_sendcode:'Code senden',t_code_sent:'Code gesendet',bd_btn:'Verbinden & registrieren',
+    ps_title:'⚙️ Benachrichtigungen',ps_b1_t:'🔔 Aktivitäts-Alerts',ps_b1_d:'Gießen & Boden-Alerts (Kernfunktion, empfohlen)',
+    ps_b2_t:'🛒 Marketing',ps_b2_d:'Wöchentliche Picks (limitiert)',ps_b3_t:'👑 VIP-Angebote',ps_b3_d:'Zeitlich begrenzte Deals (nur VIP)',
+    ps_note:'Hinweis: Marketing-Pushes sind standardmäßig aus/selten und deaktivierbar; Aktivitäts-Alerts sind der Kernwert, kostenlos für alle.',
+    inv_title:'👥 Freunde einladen',inv_t:'Freunde einladen, 150 Pkt verdienen',inv_d:'Wenn dein Freund sich registriert & ein Gerät koppelt, verdienen beide',
+    inv_code:'Mein Einladungscode: PLANT-88X2',sh_wechat:'WeChat',sh_moments:'Momente',sh_copy:'Link kopieren',
+    inv_poster:'Poster erstellen',t_sh_w:'Auf WeChat geteilt',t_sh_m:'In Momenten geteilt',t_copy:'Link kopiert',t_poster:'Poster erstellt',
+    msg_title:'🔔 Nachrichten',mg1_t:'Willkommen bei plantemoji!',
+    mg1_d:'Kopple dein Gerät und starte deine Pflanzenreise — 100 Bonuspunkte inklusive!',
+    mg2_t:'⏰ Zeit zu gießen',mg2_d:'Die Erde von Kaktus Grün ist trocken — heute 30ml geben.',
+    mg3_t:'Auswahl der Woche',mg3_d:'Nährstoff-Set 20% Rabatt — zusätzliche VIP-Ersparnis.',
+    mg4_t:'👑 VIP 50% Rabatt',mg4_d:'Jahres-VIP spart ¥48 und schaltet unbegrenzte Diagnosen frei.',
+    dw_title:'Einstellungen',dw_sec:'Allgemein',dw_lang:'Sprache',dw_temp:'Temperatur',dw_acct:'Konto',dw_notif:'Benachrichtigungen',
+    dw_mail:'plant@emoji.com',dw_fab:'Schwebenden Assistenten zeigen',dw_dev:'Geräte',dw_cache:'Cache leeren',dw_del:'Konto löschen',signout:'Abmelden',
+    t_acct:'Konto-Center (Prototyp-Platzhalter)',t_unit:'Temperatureinheit °C / °F',t_cache:'Cache geleert',
+    t_delacct:'Kontolöschung erfordert Bestätigung (Prototyp)',t_fab_hi:'😊 hi~ dein Pflanzenfreund ist hier',
+    t_fab_off:'Assistent ausgeblendet',t_fab_on:'Assistent eingeblendet',lang_title:'Sprache'
+  },
+  fr:{
+    tab_monitor:'Suivi',tab_shop:'Boutique',tab_me:'Profil',
+    ob_title:'🌱 Bienvenue sur plantemoji',ob_name:'Le gardien de vos plantes',ob_badge:'Appareil non connecté',
+    ob_slogan:"🌿 Une expérience d'entretien des plantes immersive et inédite — une technologie qui lit chaque souffle de vos plantes et redéfinit votre lien avec le végétal.",
+    ob_card_title:'🔌 Après avoir connecté votre capteur, vous obtiendrez',
+    ob_f1:'Température, humidité & humidité du sol en temps réel, sur votre téléphone',ob_f2:"Humeur des plantes en emoji — statut d'un coup d'œil",
+    ob_f3:"Rappels d'arrosage intelligents — plus jamais d'oubli",ob_f4:'Diagnostic IA + 100 points bonus à la connexion',
+    ob_btn:"Connecter l'appareil",ob_buy:"🛒 Pas encore d'appareil ? Achetez maintenant à $49.9",ob_note:'Connexion Bluetooth au capteur plantemoji · environ 1 minute',
+    pts:'🌟 1280 pts',hm_bound:'✅ Connecté · plantemoji_3C2A',hm_manage:'Gérer ›',hm_title:'🌿 Ma plante',
+    hm_plant:'Salon · Cactus Vert',hm_status:'Statut : Heureuse & en forme',
+    hm_temp_l:'Température ambiante',hm_temp_v:'Bon',hm_soil_l:'Humidité du sol',hm_soil_v:'Sec · arroser bientôt',
+    hm_dx_t:'🩺 Diagnostic IA',hm_dx_left:'4 restantes ce mois',
+    hm_dx_p:"Sol un peu sec — pas d'arrosage pendant 2 jours ; lumière correcte. Touchez pour le rapport complet.",
+    hm_water_t:"⏰ Rappel d'arrosage",hm_water_pill:'Tous les jours 09:00',
+    hm_water_p:'Votre planning est prêt. Passez VIP pour les alertes intelligentes & le multi-appareil.',
+    hm_sync:'🔄 Synchroniser le capteur',t_sync:'Données du capteur synchronisées',demo_reset:'Démo : réinitialiser (non connecté)',t_reset:'Réinitialisé à non connecté',
+    t_bind_ok:'Connecté ! +100 points 🎉',
+    dx_title:'🩺 Rapport de diagnostic',dx_plant:'Cactus Vert',dx_score_l:'Score global',
+    dx_env_t:'🌡️ Environnement',dx_env_p:'24°C — confortable ; humidité 45% un peu basse, vaporisation conseillée.',
+    dx_water_t:'💧 Eau',dx_water_p:"Humidité du sol 45% — plutôt sec. Seuil d'arrosage dans ~2 jours.",
+    dx_light_t:'☀️ Lumière',dx_light_p:"Beaucoup de lumière aujourd'hui — pas d'éclairage supplémentaire nécessaire.",
+    dx_tips_t:'💡 Conseils',dx_tips_p:'① Arrosez 30ml ce week-end ; ② un rebord de fenêtre sud booste la vitalité de 15% ; ③ aucun risque de parasites.',
+    dx_up:'🔓 Devenir VIP · Diagnostic expert',
+    ex_title:'🎁 Échanger des points',c1_name:'¥5 dès ¥39',c2_name:'¥15 dès ¥99',c3_name:'¥30 dès ¥199',
+    c_cond:'Tout le magasin',c1_btn:'500 pts',c2_btn:'1200 pts',c3_btn:'2000 pts',c4_btn:'800 pts',
+    c4_name:'Essai VIP 7 jours',c4_cond:'Débloquer tous les diagnostics',
+    t_ex_ok:'Échangé ! Ajouté à vos bons',t_pts_low:'Pas assez de points — continuez !',
+    mall_title:'🛒 Boutique',mh_sub:"Une expérience d'entretien des plantes inédite",
+    mh_f1:'📡 Temp · humidité · sol',mh_f2:'🔋 Autonomie ~6 mois',mh_f3:'📶 Bluetooth direct',mh_f4:"Alertes d'arrosage intelligentes",
+    mh_buy:'Acheter · $49.9',mh_detail:'Voir les détails ›',mall_sec:'🛍️ Accessoires',
+    seg1:'Appareils',seg2:'Pots & Déco',seg3:'Entretien',
+    p1_name:'Moniteur Pro',p_pts1:'1200 pts = ¥12 de réduction',p2_name:'Pot auto-arrosant',p_pts2:'800 pts = ¥8',
+    p3_name:'Kit nutriments',p_pts3:'300 pts = ¥3',p4_name:'Batterie de rechange',p_pts4:'200 pts = ¥2',
+    pr_title:'🛍️ Détails du produit',medal:'Produit<br>Primé',pr_pill:'🌟 Points = ¥12 de réduction',
+    pr_desc:'Capteur 3-en-1 haute précision (température, humidité, sol) avec Bluetooth et humeurs emoji en direct. Autonomie 6 mois.',
+    pr_coupon_t:'🎟️ Bons de réduction',pr_coupon_v:'¥5 dès ¥39 ›',pr_pts_t:'🌟 Réduction points',pr_pts_v:'1200 pts → ¥12',
+    pr_cart:'Ajouter au panier',pr_buy:'Acheter',t_buy_now:'Achat → paiement',
+    cart_title:'🛒 Panier',cart_sub_l:'Sous-total',cart_cp_l:'Bon (¥5 dès ¥39)',cart_pts_l:'Points (1200)',
+    cart_total_l:'Total',cart_btn:'Payer',t_qm:'Qté −1',t_qp:'Qté +1',
+    co_title:'✅ Confirmer la commande',co_addr_l:'Livraison',co_addr_n:'🧑‍🌾 Ami des plantes · 138****8888',
+    co_addr_v:'1 rue XX, Parc scientifique, Nanshan, Shenzhen',co_items_t:'🛍️ Articles',co_items_n:'2 articles',
+    co_items_v:'Moniteur Pro ×1 · Kit nutriments ×1',co_cp_t:'🎟️ Bon',co_cp_v:'¥5 dès ¥39 ›',
+    co_pts_t:'🌟 Réduction points',co_pts_v:'−¥12 (1200 pts)',co_pay_t:'💳 Paiement',
+    co_pay_v:'App Store IAP · sécurisé',co_total_l:'Total',co_pay_btn:'Payer',t_iap_pay:"Lancement d'Apple IAP…",
+    sub_title:'👑 Abonnement',sub_intro:"L'offre gratuite est gratuite pour toujours. Le VIP débloque diagnostics illimités & alertes intelligentes.",
+    plan_f:'🌱 Gratuit',plan_f_badge:'Actuel',
+    sf1:'Surveillance temp./humidité de base + statut emoji',sf2:"Rappel d'arrosage quotidien à heure fixe",sf3:'Seulement 5 diagnostics IA par mois',sf4:"Pas d'alertes intelligentes / multi-appareil",
+    plan_v:'👑 VIP',vip_price:'¥18/mois · ¥168/an',
+    vf1:'Diagnostics IA approfondis illimités',vf2:"Alertes d'arrosage dynamiques (météo & humidité)",vf3:'Gestion multi-appareils / multi-plantes',
+    vf4:"Q&R d'experts + calendrier d'entretien",vf5:'Remises boutique exclusives',vip_tag:'Populaire',sub_btn:'Passer VIP',
+    sp_title:'👑 Devenir VIP',sp_seg1:'Mensuel ¥18',sp_seg2:'Annuel ¥168',sp_ben_t:'👑 Avantages VIP',
+    sp_b1:'Diagnostics IA illimités + alertes dynamiques',sp_b2:"Multi-appareils & calendrier d'entretien",sp_b3:'Débloquer les avantages premium',
+    sp_note:'Abonnement renouvelé automatiquement via App Store IAP. Annulable à tout moment dans les réglages.',
+    sp_due_l:'À payer',sp_pay_btn:"S'abonner",t_iap_sub:"Lancement de l'abonnement Apple IAP…",
+    pf_title:'👤 Profil',pf_name:'Ami des plantes',pf_plan:"Gratuit · <span style='color:var(--gold)'>🌟1280 pts</span>",
+    pf_up:'Upgrade ›',stat_pts_l:'Mes points',stat_cp_l:'Mes bons',
+    m_bind:"Connecter l'appareil",m_exchange:'Échanger des points',m_invite:'Inviter des amis',m_mall:'Boutique',
+    m_subscribe:'Abonnement',m_messages:'Messages',m_pushset:'Notifications',m_help:'Aide & support',t_help:'Support (placeholder du prototype)',
+    bd_title:"🔗 Connecter l'appareil",bd_intro:'Connectez votre capteur plantemoji et créez un compte pour la protection complète (+100 points).',
+    bd_sig1:'Signal fort · batterie 86%',bd_ready:'Prêt',bd_sig2:'Signal faible',bd_far:'Trop loin',
+    bd_phone_l:'Téléphone',bd_code_l:'Code',bd_sendcode:'Envoyer le code',t_code_sent:'Code envoyé',bd_btn:"Connecter & s'inscrire",
+    ps_title:'⚙️ Notifications',ps_b1_t:"🔔 Alertes d'activité",ps_b1_d:'Arrosage & sol (fonction clé, recommandé)',
+    ps_b2_t:'🛒 Marketing',ps_b2_d:'Sélection hebdo (fréquence limitée)',ps_b3_t:'👑 Offres VIP',ps_b3_d:'Offres limitées (VIP uniquement)',
+    ps_note:"Note : les pushes marketing sont désactivés/rares par défaut et désactivables ; les alertes d'activité sont le cœur du produit, gratuites pour tous.",
+    inv_title:'👥 Inviter des amis',inv_t:'Invitez vos amis, gagnez 150 pts',inv_d:"Quand votre ami s'inscrit et connecte un appareil, vous gagnez tous les deux",
+    inv_code:'Mon code : PLANT-88X2',sh_wechat:'WeChat',sh_moments:'Moments',sh_copy:'Copier le lien',
+    inv_poster:"Créer l'affiche",t_sh_w:'Partagé sur WeChat',t_sh_m:'Partagé dans les Moments',t_copy:'Lien copié',t_poster:'Affiche créée',
+    msg_title:'🔔 Messages',mg1_t:'Bienvenue sur plantemoji !',
+    mg1_d:'Connectez votre appareil pour commencer — 100 points bonus inclus !',
+    mg2_t:"⏰ C'est l'heure d'arroser",mg2_d:"Le sol de Cactus Vert est sec — donnez 30ml aujourd'hui.",
+    mg3_t:'Sélection de la semaine',mg3_d:'Kit nutriments -20% pendant une durée limitée — remise VIP en plus.',
+    mg4_t:'👑 VIP -50%',mg4_d:'Le VIP annuel économise ¥48 et débloque les diagnostics illimités.',
+    dw_title:'Réglages',dw_sec:'Général',dw_lang:'Langue',dw_temp:'Température',dw_acct:'Compte',dw_notif:'Notifications',
+    dw_mail:'plant@emoji.com',dw_fab:"Afficher l'assistant flottant",dw_dev:'Appareils',dw_cache:'Vider le cache',dw_del:'Supprimer le compte',signout:'Déconnexion',
+    t_acct:'Centre de compte (placeholder du prototype)',t_unit:'Unité de température °C / °F',t_cache:'Cache vidé',
+    t_delacct:'La suppression du compte nécessite une confirmation (prototype)',t_fab_hi:'😊 salut~ votre ami des plantes est là',
+    t_fab_off:'Assistant masqué',t_fab_on:'Assistant affiché',lang_title:'Langue'
+  },
+  es:{
+    tab_monitor:'Monitoreo',tab_shop:'Tienda',tab_me:'Perfil',
+    ob_title:'🌱 Bienvenido a plantemoji',ob_name:'El guardián de tus plantas',ob_badge:'Dispositivo no vinculado',
+    ob_slogan:'🌿 Una experiencia de cuidado de plantas inmersa sin precedentes: tecnología que lee cada respiración de tus plantas y redefine tu conexión con la naturaleza.',
+    ob_card_title:'🔌 Al vincular tu monitor, obtendrás',
+    ob_f1:'Temperatura, humedad y humedad del suelo en tiempo real, en tu móvil',ob_f2:'Ánimo de las plantas en emoji — estado de un vistazo',
+    ob_f3:'Recordatorios inteligentes de riego — nunca más olvides',ob_f4:'Diagnóstico IA + 100 puntos extra al vincular',
+    ob_btn:'Vincular dispositivo',ob_buy:'🛒 ¿Aún sin dispositivo? Cómpralo por $49.9',ob_note:'Conexión Bluetooth al monitor plantemoji · tarda alrededor de 1 minuto',
+    pts:'🌟 1280 pts',hm_bound:'✅ Vinculado · plantemoji_3C2A',hm_manage:'Gestionar ›',hm_title:'🌿 Mi planta',
+    hm_plant:'Salón · Cactus Verde',hm_status:'Estado: Feliz y sano',
+    hm_temp_l:'Temperatura ambiente',hm_temp_v:'Bien',hm_soil_l:'Humedad del suelo',hm_soil_v:'Seco · riega pronto',
+    hm_dx_t:'🩺 Diagnóstico IA',hm_dx_left:'4 restantes este mes',
+    hm_dx_p:'Suelo algo seco — no riegues en 2 días; luz buena. Toca para el informe completo.',
+    hm_water_t:'⏰ Recordatorio de riego',hm_water_pill:'Diario 09:00',
+    hm_water_p:'Tu plan de riego está listo. Hazte VIP para alertas inteligentes y multidispositivo.',
+    hm_sync:'🔄 Sincronizar sensor',t_sync:'Datos del sensor sincronizados',demo_reset:'Demo: restablecer a no vinculado',t_reset:'Restablecido a no vinculado',
+    t_bind_ok:'¡Vinculado! +100 puntos 🎉',
+    dx_title:'🩺 Informe de diagnóstico',dx_plant:'Cactus Verde',dx_score_l:'Puntuación global',
+    dx_env_t:'🌡️ Entorno',dx_env_p:'24°C — agradable; humedad 45% algo baja, se recomienda pulverizar.',
+    dx_water_t:'💧 Agua',dx_water_p:'Humedad del suelo 45% — algo seco. Umbral de riego en ~2 días.',
+    dx_light_t:'☀️ Luz',dx_light_p:'Mucha luz hoy — no hace falta luz extra.',
+    dx_tips_t:'💡 Consejos',dx_tips_p:'① Riega 30ml este fin de semana; ② una ventana al sur aumenta la vitalidad un 15%; ③ sin riesgo de plagas.',
+    dx_up:'🔓 Hazte VIP · Diagnóstico experto',
+    ex_title:'🎁 Canjear puntos',c1_name:'¥5 en compras de ¥39+',c2_name:'¥15 en ¥99+',c3_name:'¥30 en ¥199+',
+    c_cond:'Toda la tienda',c1_btn:'500 pts',c2_btn:'1200 pts',c3_btn:'2000 pts',c4_btn:'800 pts',
+    c4_name:'Prueba VIP 7 días',c4_cond:'Desbloquear todos los diagnósticos',
+    t_ex_ok:'¡Canjeado! Guardado en tus cupones',t_pts_low:'Puntos insuficientes — ¡sigue ganando!',
+    mall_title:'🛒 Tienda',mh_sub:'Una experiencia de cuidado de plantas sin precedentes',
+    mh_f1:'📡 Temp · humedad · suelo',mh_f2:'🔋 Batería ~6 meses',mh_f3:'📶 Bluetooth al móvil',mh_f4:'💧 Alertas de riego inteligentes',
+    mh_buy:'Comprar · $49.9',mh_detail:'Ver detalles ›',mall_sec:'🛍️ Accesorios',
+    seg1:'Dispositivos',seg2:'Macetas',seg3:'Cuidados',
+    p1_name:'Monitor Pro',p_pts1:'1200 pts = ¥12 de descuento',p2_name:'Maceta autorriego',p_pts2:'800 pts = ¥8',
+    p3_name:'Kit de nutrientes',p_pts3:'300 pts = ¥3',p4_name:'Batería de repuesto',p_pts4:'200 pts = ¥2',
+    pr_title:'🛍️ Detalles del producto',medal:'Producto<br>Premiado',pr_pill:'🌟 Puntos = ¥12 de descuento',
+    pr_desc:'Sensor 3 en 1 de alta precisión (temperatura, humedad y suelo) con Bluetooth y ánimos emoji en directo. Batería de 6 meses.',
+    pr_coupon_t:'🎟️ Cupones',pr_coupon_v:'¥5 en ¥39+ ›',pr_pts_t:'🌟 Descuento con puntos',pr_pts_v:'1200 pts → ¥12',
+    pr_cart:'Añadir al carrito',pr_buy:'Comprar',t_buy_now:'Comprar → pago',
+    cart_title:'🛒 Carrito',cart_sub_l:'Subtotal',cart_cp_l:'Cupón (¥5 en ¥39+)',cart_pts_l:'Puntos (1200)',
+    cart_total_l:'Total',cart_btn:'Pagar',t_qm:'Cant. −1',t_qp:'Cant. +1',
+    co_title:'✅ Confirmar pedido',co_addr_l:'Envío',co_addr_n:'🧑‍🌾 Amante de plantas · 138****8888',
+    co_addr_v:'Calle XX 1, Parque Tecnológico, Nanshan, Shenzhen',co_items_t:'🛍️ Artículos',co_items_n:'2 artículos',
+    co_items_v:'Monitor Pro ×1 · Kit de nutrientes ×1',co_cp_t:'🎟️ Cupón',co_cp_v:'¥5 en ¥39+ ›',
+    co_pts_t:'🌟 Descuento con puntos',co_pts_v:'−¥12 (1200 pts)',co_pay_t:'💳 Pago',
+    co_pay_v:'App Store IAP · seguro y conforme',co_total_l:'Total',co_pay_btn:'Pagar',t_iap_pay:'Iniciando Apple IAP…',
+    sub_title:'👑 Membresía',sub_intro:'El plan gratuito es gratis para siempre. El VIP desbloquea diagnósticos ilimitados y alertas inteligentes.',
+    plan_f:'🌱 Gratis',plan_f_badge:'Actual',
+    sf1:'Monitorización básica de temp./humedad + estado emoji',sf2:'Recordatorio de riego diario a hora fija',sf3:'Solo 5 diagnósticos IA al mes',sf4:'Sin alertas inteligentes / multidispositivo',
+    plan_v:'👑 VIP',vip_price:'¥18/mes · ¥168/año',
+    vf1:'Diagnósticos IA ilimitados en profundidad',vf2:'Alertas de riego dinámicas (según clima y humedad)',vf3:'Gestión multidispositivo / multiplanta',
+    vf4:'Preguntas a expertos + calendario de cuidados',vf5:'Descuentos exclusivos en la tienda',vip_tag:'Popular',sub_btn:'Hazte VIP',
+    sp_title:'👑 Activar VIP',sp_seg1:'Mensual ¥18',sp_seg2:'Anual ¥168',sp_ben_t:'👑 Beneficios VIP',
+    sp_b1:'Diagnóstico IA ilimitado + alertas dinámicas',sp_b2:'Gestión multidispositivo y calendario de cuidados',sp_b3:'Desbloquear ventajas premium',
+    sp_note:'La suscripción se renueva automáticamente por App Store IAP. Cancela cuando quieras en Ajustes.',
+    sp_due_l:'A pagar',sp_pay_btn:'Suscribirse',t_iap_sub:'Iniciando suscripción Apple IAP…',
+    pf_title:'👤 Perfil',pf_name:'Amante de plantas',pf_plan:"Gratis · <span style='color:var(--gold)'>🌟1280 pts</span>",
+    pf_up:'Mejorar ›',stat_pts_l:'Mis puntos',stat_cp_l:'Mis cupones',
+    m_bind:'Vincular dispositivo',m_exchange:'Canjear puntos',m_invite:'Invitar amigos',m_mall:'Tienda',
+    m_subscribe:'Membresía',m_messages:'Mensajes',m_pushset:'Notificaciones',m_help:'Ayuda y soporte',t_help:'Soporte (marcador del prototipo)',
+    bd_title:'🔗 Vincular dispositivo',bd_intro:'Conecta tu monitor plantemoji y regístrate para disfrutar de la protección completa (+100 puntos).',
+    bd_sig1:'Señal fuerte · batería 86%',bd_ready:'Listo',bd_sig2:'Señal débil',bd_far:'Demasiado lejos',
+    bd_phone_l:'Teléfono',bd_code_l:'Código',bd_sendcode:'Enviar código',t_code_sent:'Código enviado',bd_btn:'Conectar y registrarse',
+    ps_title:'⚙️ Notificaciones',ps_b1_t:'🔔 Alertas de actividad',ps_b1_d:'Riego y suelo (función clave, recomendado)',
+    ps_b2_t:'🛒 Marketing',ps_b2_d:'Selección semanal (frecuencia limitada)',ps_b3_t:'👑 Ofertas VIP',ps_b3_d:'Ofertas limitadas (solo VIP)',
+    ps_note:'Nota: las notificaciones de marketing están apagadas o limitadas por defecto y se pueden desactivar; las alertas de actividad son el valor central, gratis para todos.',
+    inv_title:'👥 Invitar amigos',inv_t:'Invita a tus amigos y gana 150 pts',inv_d:'Cuando tu amigo se registre y vincule un dispositivo, ambos ganaréis recompensas',
+    inv_code:'Mi código: PLANT-88X2',sh_wechat:'WeChat',sh_moments:'Momentos',sh_copy:'Copiar enlace',
+    inv_poster:'Crear póster',t_sh_w:'Compartido en WeChat',t_sh_m:'Compartido en Momentos',t_copy:'Enlace copiado',t_poster:'Póster creado',
+    msg_title:'🔔 Mensajes',mg1_t:'¡Bienvenido a plantemoji!',
+    mg1_d:'Vincula tu dispositivo para empezar — ¡100 puntos extra incluidos!',
+    mg2_t:'⏰ Toca regar',mg2_d:'La tierra de Cactus Verde está seca — dale 30ml hoy.',
+    mg3_t:'Selección de la semana',mg3_d:'Kit de nutrientes con 20% de descuento por tiempo limitado — ahorro VIP extra.',
+    mg4_t:'👑 VIP al 50%',mg4_d:'El VIP anual ahorra ¥48 y desbloquea diagnósticos ilimitados.',
+    dw_title:'Ajustes',dw_sec:'General',dw_lang:'Idioma',dw_temp:'Temperatura',dw_acct:'Cuenta',dw_notif:'Notificaciones',
+    dw_mail:'plant@emoji.com',dw_fab:'Mostrar asistente flotante',dw_dev:'Dispositivos',dw_cache:'Borrar caché',dw_del:'Eliminar cuenta',signout:'Cerrar sesión',
+    t_acct:'Centro de cuenta (marcador del prototipo)',t_unit:'Unidad de temperatura °C / °F',t_cache:'Caché borrada',
+    t_delacct:'Eliminar la cuenta requiere confirmación (prototipo)',t_fab_hi:'😊 hola~ tu amigo de plantas está aquí',
+    t_fab_off:'Asistente oculto',t_fab_on:'Asistente visible',lang_title:'Idioma'
+  }
+  };
+  const I18N2={
+  zh:{
+    g_back:'返回',g_save:'保存',g_change:'更换 ›',
+    t_rescan:'重新扫描中…',t_rename:'修改设备名（原型占位）',t_freq:'调整上传频率（原型占位）',
+    t_adddev:'多设备为会员功能，请先升级',t_unbind:'解绑需二次确认，植物数据保留 30 天',
+    t_field:'表单字段（原型占位）',t_region:'选择地区（原型占位）',t_saved:'已保存 ✓',t_avatar:'更换头像（原型占位）',
+    t_cs:'已发起在线客服会话…',t_confirm:'已确认收货 ✓',t_restore:'正在从 App Store 恢复购买…',
+    t_cancel_sub:'已取消自动续费，会员有效期至本周期结束',t_terms:'用户协议（原型占位）',t_priv:'隐私政策（原型占位）',
+    t_lic:'开源许可（原型占位）',t_rate:'跳转 App Store 评分',
+    hi_link_t:'📈 数据历史',hi_link:'近 7 天 ›',
+    sc_title:'📡 正在扫描设备',sc_tip:'请将手机靠近监测仪 1 米内 · 确认蓝牙已开启',
+    sc_found:'发现 2 台附近设备',sc_rescan:'🔄 重新扫描',
+    sc_steps_t:'📋 配对步骤',sc_s1:'长按监测仪按钮 3 秒开机',sc_s2:'授予 App 蓝牙权限',sc_s3:'点击上方设备进行配对注册',
+    bo_title:'🎉 绑定成功！',bo_dev:'plantemoji_3C2A 已连接',bo_pts:'+100 积分已到账',
+    bo_sub:'首次 AI 诊断免费，现在去看看你的植物吧。',bo_btn:'进入植物首页',bo_dx:'试试首次诊断',
+    dv_title:'🪴 设备管理',dv_online:'在线',dv_model:'型号',dv_batt:'电量',dv_batt_ok:'良好',
+    dv_sig:'信号',dv_sig_v:'强',dv_fw:'固件版本',dv_fw_ok:'最新',
+    dv_rename:'设备名称',dv_freq:'数据上传频率',dv_freq_v:'每 10 分钟 · 省电模式',
+    dv_plants:'绑定植物',dv_plants_v:'仙人掌小绿',dv_add:'＋ 添加新设备（会员 · 多设备）',
+    dv_unbind:'解绑此设备',dv_note:'解绑后植物数据将保留 30 天，方便你重新绑定。',
+    hi_title:'📈 数据历史',hi_seg1:'24 小时',hi_seg2:'7 天',hi_seg3:'30 天',
+    hi_temp:'温度 °C',hi_hum:'湿度 %',hi_soil_l:'土壤 %',
+    hi_note:'每 10 分钟自动同步 · 点击图表查看明细（开发时接真实图表库）',
+    hi_records:'📋 最近记录',hi_r1t:'今天 09:00',hi_r2t:'今天 08:00',hi_r3t:'昨天 09:00',hi_soil_l2:'土壤',
+    dh_link:'诊断记录',
+    dr_title:'🩺 完整诊断报告',dr_score_l:'综合评分',dr_verdict:'健康 · 持续观察即可',
+    dr_dims_t:'🔬 分维度明细',dr_d1k:'🌡️ 温度',dr_d2k:'💧 空气湿度',dr_d3k:'🌱 土壤水分',dr_d4k:'☀️ 光照',
+    dr_good:'良好',dr_low:'偏低',dr_dry:'偏干',
+    dr_plan_t:'🗓️ 7 天养护计划',dr_plan_p:'第 1–2 天静养 · 第 3 天浇水 30ml · 第 5 天叶面喷雾 · 第 7 天复诊。',
+    dr_vip_t:'👑 专家诊断（会员）',dr_vip_p:'物种专属风险分析、换季方案与施肥计划属于专家层内容。',
+    dr_vip_btn:'开通会员解锁',
+    dh_title:'🗂️ 诊断记录',dh_hint:'免费版每月 5 次 · 会员不限',
+    dh_1:'11月8日 · 仙人掌小绿',dh_1v:'健康 · 土壤偏干 · 查看完整报告 ›',
+    dh_2:'11月5日 · 仙人掌小绿',dh_2v:'轻微偏干 · 建议浇水 · 查看完整报告 ›',
+    dh_3:'10月30日 · 薄荷盆栽',dh_3v:'长势旺盛 · 无需处理 · 查看完整报告 ›',
+    od_title:'📦 我的订单',od_t1:'全部',od_t2:'待发货',od_t3:'已发货',od_t4:'已完成',
+    od_1_no:'订单号 PE20261108001',od_1_st:'已发货',od_1_items:'🌡️ 监测仪 Pro ×1',od_1_paid:'App Store IAP 支付',od_1_act:'查看物流 ›',
+    od_2_no:'订单号 PE20261101002',od_2_st:'已完成',od_2_items:'💊 营养液 ×2 · 🪴 花盆 ×1',od_2_paid:'App Store IAP 支付',od_2_act:'查看 ›',
+    odt_title:'🧾 订单详情',odt_track_t:'顺丰 SF1234567890',
+    odt_tl1:'订单创建',odt_tl2:'支付成功（IAP）',odt_tl3:'已发货',odt_tl3v:'运输途中 · 深圳转运中心',odt_tl4:'已签收',
+    odt_no:'订单编号',odt_pay_t:'支付方式',odt_pay_v:'App Store IAP',odt_amt:'订单总额',
+    odt_btn1:'💬 联系卖家',odt_btn2:'✅ 确认收货',
+    ad_title:'📍 收货地址',ad_def:'默认',ad_2n:'🏢 公司 · 139****6666',
+    ad_2v:'深圳市福田区创新大厦 B 座',ad_edit:'编辑',ad_add:'＋ 添加新地址',
+    ae_title:'✏️ 编辑地址',ae_f1:'收件人',ae_f2:'手机号',ae_f3:'所在地区',ae_f3_v:'广东省 · 深圳市 · 南山区 ›',
+    ae_f4:'详细地址',ae_f4_v:'科技园 xx 路 1 号',ae_def:'设为默认地址',
+    py_ok:'支付成功！',py_amt:'¥151 已通过 App Store IAP 支付',
+    py_sub:'会员将自动生效，尽情享受无限诊断 🌱',py_btn1:'📦 查看我的订单',py_btn2:'回到首页',
+    sm_title:'🧾 订阅管理',sm_plan:'👑 会员连续包月',sm_active:'生效中',sm_renew:'下次续费',sm_since:'订阅开始',
+    sm_usage:'本月已用诊断',sm_auto:'自动续费',sm_auto_d:'关闭后下期不再扣费',
+    sm_restore:'🔄 恢复购买（App Store）',sm_cancel:'取消订阅',
+    sm_note:'订阅由 App Store 账户管理。取消后会员有效期至本周期结束。',
+    pt_title:'🌟 我的积分',pt_bal_l:'可用积分',pt_rules_t:'📖 积分规则',
+    pt_rules:'获取：绑定设备 +100 · 邀请好友 +150 · 每日签到 +5 · 消费 1元=1分。使用：兑换商城优惠券与会员体验卡。积分自获得起 12 个月有效。',
+    pt_h:'🧾 积分明细',pt_1k:'11月8日',pt_1v:'绑定设备奖励',pt_2k:'11月1日',pt_2v:'每周签到',
+    pt_3k:'10月25日',pt_3v:'兑换 ¥15 优惠券',pt_4k:'10月10日',pt_4v:'成功邀请好友',pt_btn:'🎁 去兑换',
+    cp_title:'🎟️ 我的优惠券',cp_t1:'可用',cp_t2:'已使用',cp_t3:'已过期',
+    cp_1v:'商城通用 · 2026年11月30日到期',cp_use:'去使用 ›',cp_2v:'未使用 · 2026年12月31日到期',cp_act:'去激活',
+    cp_3v:'已使用 · 2026年11月2日',
+    ep_title:'✏️ 编辑资料',ep_av:'更换头像',ep_nick:'昵称',ep_acct:'账号',
+    hp_title:'📞 帮助与支持',hp_1q:'设备无法配对？',
+    hp_1a:'长按 3 秒重启监测仪，保持在手机 1 米内，确认已授予蓝牙权限后重新扫描。',
+    hp_2q:'积分和优惠券怎么用？',hp_2a:'通过绑定、邀请、签到获取积分，可兑换商城优惠券或会员体验卡，结算时自动抵扣。',
+    hp_3q:'如何取消订阅？',hp_3a:'iOS 设置 → Apple ID → 订阅 → plantemoji → 取消。会员有效期至当前周期结束。',
+    hp_4q:'传感器数据异常？',hp_4a:'在首页点击「同步传感器」。若数值持续异常，请在设备管理 → 固件中重新校准。',
+    hp_contact:'💬 联系客服（应用内消息）',
+    ab_ver:'版本 1.0.0（build 26）',ab_terms:'用户协议',ab_priv:'隐私政策',ab_lic:'开源许可',
+    ab_rate:'去 App Store 评分',ab_note:'© 2026 plantemoji · 让每株植物都微笑 😊',
+    m_orders:'我的订单',m_device:'设备管理',m_address:'收货地址',m_submanage:'订阅管理',m_about:'关于 plantemoji'
+  },
+  en:{
+    g_back:'Back',g_save:'Save',g_change:'Change ›',
+    t_rescan:'Rescanning…',t_rename:'Rename device (prototype placeholder)',t_freq:'Change upload frequency (prototype placeholder)',
+    t_adddev:'Multi-device is a VIP feature — upgrade first',t_unbind:'Unbind needs confirmation; plant data kept for 30 days',
+    t_field:'Form field (prototype placeholder)',t_region:'Pick region (prototype placeholder)',t_saved:'Saved ✓',t_avatar:'Change avatar (prototype placeholder)',
+    t_cs:'Starting in-app chat with support…',t_confirm:'Receipt confirmed ✓',t_restore:'Restoring purchases from App Store…',
+    t_cancel_sub:'Auto-renew cancelled — VIP active until the period ends',t_terms:'User agreement (prototype placeholder)',t_priv:'Privacy policy (prototype placeholder)',
+    t_lic:'Open-source licences (prototype placeholder)',t_rate:'Opening App Store rating',
+    hi_link_t:'📈 Data History',hi_link:'Last 7 days ›',
+    sc_title:'📡 Scanning for devices',sc_tip:'Bring your phone within 1 m of the monitor · make sure Bluetooth is on',
+    sc_found:'Found 2 devices nearby',sc_rescan:'🔄 Rescan',
+    sc_steps_t:'📋 Pairing steps',sc_s1:'Power on the monitor (long-press 3s)',sc_s2:'Grant Bluetooth permission to the app',sc_s3:'Tap the device above to pair & register',
+    bo_title:'🎉 Bound successfully!',bo_dev:'plantemoji_3C2A connected',bo_pts:'+100 points credited',
+    bo_sub:'Your first AI diagnosis is free — take a look at your plant now.',bo_btn:'Enter plant home',bo_dx:'Try first diagnosis',
+    dv_title:'🪴 My Devices',dv_online:'Online',dv_model:'Model',dv_batt:'Battery',dv_batt_ok:'good',
+    dv_sig:'Signal',dv_sig_v:'Strong',dv_fw:'Firmware',dv_fw_ok:'latest',
+    dv_rename:'Device name',dv_freq:'Data upload frequency',dv_freq_v:'Every 10 min · power saving',
+    dv_plants:'Bound plants',dv_plants_v:'Cactus Green',dv_add:'＋ Add new device (VIP · multi-device)',
+    dv_unbind:'Unbind this device',dv_note:'Unbinding keeps your plant data for 30 days in case you re-bind.',
+    hi_title:'📈 Data History',hi_seg1:'24 h',hi_seg2:'7 days',hi_seg3:'30 days',
+    hi_temp:'Temperature °C',hi_hum:'Humidity %',hi_soil_l:'Soil %',
+    hi_note:'Auto-sync every 10 min · tap chart for details (dev: plug in a real chart SDK)',
+    hi_records:'📋 Recent records',hi_r1t:'Today 09:00',hi_r2t:'Today 08:00',hi_r3t:'Yesterday 09:00',hi_soil_l2:'soil',
+    dh_link:'Diagnosis Records',
+    dr_title:'🩺 Full Diagnosis Report',dr_score_l:'Overall score',dr_verdict:'Healthy · keep monitoring',
+    dr_dims_t:'🔬 Dimension breakdown',dr_d1k:'🌡️ Temperature',dr_d2k:'💧 Air humidity',dr_d3k:'🌱 Soil moisture',dr_d4k:'☀️ Light',
+    dr_good:'Good',dr_low:'Low',dr_dry:'Dry soon',
+    dr_plan_t:'🗓️ 7-day care plan',dr_plan_p:'Day 1–2 rest · Day 3 water 30 ml · Day 5 mist the leaves · Day 7 re-run diagnosis.',
+    dr_vip_t:'👑 Expert diagnosis (VIP)',dr_vip_p:'Species-specific risk analysis, seasonal transition plan and a fertiliser schedule belong to the expert layer.',
+    dr_vip_btn:'Unlock with VIP',
+    dh_title:'🗂️ Diagnosis Records',dh_hint:'Free plan: 5 diagnoses / month · VIP unlimited',
+    dh_1:'Nov 8 · Cactus Green',dh_1v:'Healthy · soil slightly dry · view full report ›',
+    dh_2:'Nov 5 · Cactus Green',dh_2v:'Slightly dry · watering advised · view full report ›',
+    dh_3:'Oct 30 · Mint Pot',dh_3v:'Thriving · no action needed · view full report ›',
+    od_title:'📦 My Orders',od_t1:'All',od_t2:'To ship',od_t3:'Shipped',od_t4:'Done',
+    od_1_no:'No. PE20261108001',od_1_st:'Shipped',od_1_items:'🌡️ Monitor Pro ×1',od_1_paid:'Paid via App Store IAP',od_1_act:'Track ›',
+    od_2_no:'No. PE20261101002',od_2_st:'Completed',od_2_items:'💊 Nutrient Kit ×2 · 🪴 Pot ×1',od_2_paid:'Paid via App Store IAP',od_2_act:'View ›',
+    odt_title:'🧾 Order Detail',odt_track_t:'SF1234567890 · SF Express',
+    odt_tl1:'Order placed',odt_tl2:'Paid (App Store IAP)',odt_tl3:'Shipped',odt_tl3v:'In transit to Shenzhen hub',odt_tl4:'Delivered',
+    odt_no:'Order No.',odt_pay_t:'Payment',odt_pay_v:'App Store IAP',odt_amt:'Order total',
+    odt_btn1:'💬 Contact seller',odt_btn2:'✅ Confirm receipt',
+    ad_title:'📍 Shipping Address',ad_def:'Default',ad_2n:'🏢 Office · 139****6666',
+    ad_2v:'Block B, Innovation Tower, Futian, Shenzhen',ad_edit:'Edit',ad_add:'＋ Add new address',
+    ae_title:'✏️ Edit Address',ae_f1:'Recipient',ae_f2:'Phone',ae_f3:'Region',ae_f3_v:'Guangdong · Shenzhen · Nanshan ›',
+    ae_f4:'Street address',ae_f4_v:'1 XX Road, Science Park',ae_def:'Set as default address',
+    py_ok:'Payment successful!',py_amt:'¥151 paid via App Store IAP',
+    py_sub:'VIP will activate automatically — enjoy unlimited diagnoses 🌱',py_btn1:'📦 View my orders',py_btn2:'Back to home',
+    sm_title:'🧾 Subscription',sm_plan:'👑 VIP Monthly',sm_active:'Active',sm_renew:'Next renewal',sm_since:'Subscribed since',
+    sm_usage:'Diagnoses used this month',sm_auto:'Auto-renewal',sm_auto_d:'Turn off to stop the next charge',
+    sm_restore:'🔄 Restore purchases (App Store)',sm_cancel:'Cancel subscription',
+    sm_note:'Subscription is managed via your App Store account. Cancelling keeps VIP until the period ends.',
+    pt_title:'🌟 My Points',pt_bal_l:'Available points',pt_rules_t:'📖 How points work',
+    pt_rules:'Earn: bind a device +100 · invite a friend +150 · daily check-in +5 · shop 1 pt per ¥1. Spend: redeem shop coupons & VIP trial. Points expire 12 months after they are earned.',
+    pt_h:'🧾 Points record',pt_1k:'Nov 8',pt_1v:'Device binding bonus',pt_2k:'Nov 1',pt_2v:'Weekly check-in',
+    pt_3k:'Oct 25',pt_3v:'Redeemed ¥15 coupon',pt_4k:'Oct 10',pt_4v:'Friend invited',pt_btn:'🎁 Redeem now',
+    cp_title:'🎟️ My Coupons',cp_t1:'Available',cp_t2:'Used',cp_t3:'Expired',
+    cp_1v:'Storewide · expires Nov 30, 2026',cp_use:'Use ›',cp_2v:'Unused · expires Dec 31, 2026',cp_act:'Activate',
+    cp_3v:'Used · Nov 2, 2026',
+    ep_title:'✏️ Edit Profile',ep_av:'Change avatar',ep_nick:'Nickname',ep_acct:'Account',
+    hp_title:'📞 Help & Support',hp_1q:"Device won't pair?",
+    hp_1a:'Restart the monitor (long-press 3s), keep it within 1 m of your phone, make sure Bluetooth is granted, then rescan.',
+    hp_2q:'How do points & coupons work?',hp_2a:'Earn points by binding, inviting friends and daily check-ins. Redeem them for shop coupons or a VIP trial — applied automatically at checkout.',
+    hp_3q:'How do I cancel my subscription?',hp_3a:'Go to iOS Settings → Apple ID → Subscriptions → plantemoji → Cancel. VIP stays active until the period ends.',
+    hp_4q:'Sensor data looks wrong?',hp_4a:'Use "Sync Sensor" on the home screen. If values stay off, re-calibrate in Device Management → Firmware.',
+    hp_contact:'💬 Contact support (in-app message)',
+    ab_ver:'Version 1.0.0 (build 26)',ab_terms:'User Agreement',ab_priv:'Privacy Policy',ab_lic:'Open-source licences',
+    ab_rate:'Rate us on the App Store',ab_note:'© 2026 plantemoji · Making every plant smile 😊',
+    m_orders:'My Orders',m_device:'Device Management',m_address:'Shipping Address',m_submanage:'Subscription Management',m_about:'About plantemoji'
+  }};
+  for(const l in I18N2) Object.assign(I18N[l],I18N2[l]);
+  const I18N3={
+  de:{
+    g_back:'Zurück',g_save:'Speichern',g_change:'Ändern ›',
+    t_rescan:'Scanne neu…',t_rename:'Gerät umbenennen (Platzhalter)',t_freq:'Upload-Häufigkeit ändern (Platzhalter)',
+    t_adddev:'Multi-Gerät ist eine VIP-Funktion — bitte zuerst upgraden',t_unbind:'Trennen erfordert Bestätigung; Pflanzendaten 30 Tage gespeichert',
+    t_field:'Formularfeld (Platzhalter)',t_region:'Region wählen (Platzhalter)',t_saved:'Gespeichert ✓',t_avatar:'Avatar ändern (Platzhalter)',
+    t_cs:'Support-Chat wird gestartet…',t_confirm:'Empfang bestätigt ✓',t_restore:'Käufe aus dem App Store werden wiederhergestellt…',
+    t_cancel_sub:'Auto-Verlängerung beendet — VIP gilt bis zum Periodenende',t_terms:'Nutzungsvereinbarung (Platzhalter)',t_priv:'Datenschutz (Platzhalter)',
+    t_lic:'Open-Source-Lizenzen (Platzhalter)',t_rate:'App-Store-Bewertung öffnen',
+    hi_link_t:'📈 Datenverlauf',hi_link:'Letzte 7 Tage ›',
+    sc_title:'📡 Suche nach Geräten',sc_tip:'Bringe dein Handy auf 1 m an den Monitor · Bluetooth aktiviert?',
+    sc_found:'2 Geräte in der Nähe gefunden',sc_rescan:'🔄 Neu scannen',
+    sc_steps_t:'📋 Kopplungsschritte',sc_s1:'Monitor einschalten (3s lang drücken)',sc_s2:'App Bluetooth-Erlaubnis geben',sc_s3:'Gerät oben antippen zum Koppeln',
+    bo_title:'🎉 Erfolgreich gekoppelt!',bo_dev:'plantemoji_3C2A verbunden',bo_pts:'+100 Punkte gutgeschrieben',
+    bo_sub:'Deine erste KI-Diagnose ist gratis — schau dir deine Pflanze an.',bo_btn:'Zur Pflanzenstartseite',bo_dx:'Erste Diagnose testen',
+    dv_title:'🪴 Meine Geräte',dv_online:'Online',dv_model:'Modell',dv_batt:'Akku',dv_batt_ok:'gut',
+    dv_sig:'Signal',dv_sig_v:'Stark',dv_fw:'Firmware',dv_fw_ok:'neueste',
+    dv_rename:'Gerätename',dv_freq:'Upload-Häufigkeit',dv_freq_v:'Alle 10 Min. · Energiesparen',
+    dv_plants:'Gebundene Pflanzen',dv_plants_v:'Kaktus Grün',dv_add:'＋ Neues Gerät hinzufügen (VIP · Multi-Gerät)',
+    dv_unbind:'Dieses Gerät trennen',dv_note:'Beim Trennen bleiben Pflanzendaten 30 Tage erhalten.',
+    hi_title:'📈 Datenverlauf',hi_seg1:'24 Std',hi_seg2:'7 Tage',hi_seg3:'30 Tage',
+    hi_temp:'Temperatur °C',hi_hum:'Feuchte %',hi_soil_l:'Boden %',
+    hi_note:'Auto-Sync alle 10 Min · Diagramm antippen für Details (Entwicklung: echtes Chart-SDK)',
+    hi_records:'📋 Letzte Aufzeichnungen',hi_r1t:'Heute 09:00',hi_r2t:'Heute 08:00',hi_r3t:'Gestern 09:00',hi_soil_l2:'Boden',
+    dh_link:'Diagnose-Verlauf',
+    dr_title:'🩺 Vollständiger Diagnosebericht',dr_score_l:'Gesamtbewertung',dr_verdict:'Gesund · weiter beobachten',
+    dr_dims_t:'🔬 Aufschlüsselung',dr_d1k:'🌡️ Temperatur',dr_d2k:'💧 Luftfeuchte',dr_d3k:'🌱 Bodenfeuchte',dr_d4k:'☀️ Licht',
+    dr_good:'Gut',dr_low:'Niedrig',dr_dry:'Bald trocken',
+    dr_plan_t:'🗓️ 7-Tage-Pflegeplan',dr_plan_p:'Tag 1–2 Ruhe · Tag 3 30 ml gießen · Tag 5 Blätter besprühen · Tag 7 neuerliche Diagnose.',
+    dr_vip_t:'👑 Experten-Diagnose (VIP)',dr_vip_p:'Artenpezifische Risikoanalyse, Saisonplan und Düngeplan gehören zur Expertenebene.',
+    dr_vip_btn:'Mit VIP freischalten',
+    dh_title:'🗂️ Diagnose-Verlauf',dh_hint:'Gratis: 5 Diagnosen/Monat · VIP unbegrenzt',
+    dh_1:'8. Nov · Kaktus Grün',dh_1v:'Gesund · Boden etwas trocken · Vollbericht ansehen ›',
+    dh_2:'5. Nov · Kaktus Grün',dh_2v:'Etwas trocken · Gießen empfohlen · Vollbericht ansehen ›',
+    dh_3:'30. Okt · Minztopf',dh_3v:'Wächst prächtig · nichts nötig · Vollbericht ansehen ›',
+    od_title:'📦 Meine Bestellungen',od_t1:'Alle',od_t2:'Zu versenden',od_t3:'Versendet',od_t4:'Fertig',
+    od_1_no:'Nr. PE20261108001',od_1_st:'Versendet',od_1_items:'🌡️ Monitor Pro ×1',od_1_paid:'Bezahlt via App Store IAP',od_1_act:'Sendung ›',
+    od_2_no:'Nr. PE20261101002',od_2_st:'Abgeschlossen',od_2_items:'💊 Nährstoff-Set ×2 · 🪴 Topf ×1',od_2_paid:'Bezahlt via App Store IAP',od_2_act:'Ansehen ›',
+    odt_title:'🧾 Bestelldetails',odt_track_t:'SF1234567890 · SF Express',
+    odt_tl1:'Bestellung aufgegeben',odt_tl2:'Bezahlt (App Store IAP)',odt_tl3:'Versendet',odt_tl3v:'Unterwegs zum Verteilzentrum Shenzhen',odt_tl4:'Zugestellt',
+    odt_no:'Bestell-Nr.',odt_pay_t:'Zahlung',odt_pay_v:'App Store IAP',odt_amt:'Bestellsumme',
+    odt_btn1:'💬 Verkäufer kontaktieren',odt_btn2:'✅ Empfang bestätigen',
+    ad_title:'📍 Lieferadresse',ad_def:'Standard',ad_2n:'🏢 Büro · 139****6666',
+    ad_2v:'Block B, Innovation Tower, Futian, Shenzhen',ad_edit:'Bearbeiten',ad_add:'＋ Neue Adresse',
+    ae_title:'✏️ Adresse bearbeiten',ae_f1:'Empfänger',ae_f2:'Telefon',ae_f3:'Region',ae_f3_v:'Guangdong · Shenzhen · Nanshan ›',
+    ae_f4:'Straße & Nr.',ae_f4_v:'Musterstraße 1, Science Park',ae_def:'Als Standardadresse festlegen',
+    py_ok:'Zahlung erfolgreich!',py_amt:'¥151 via App Store IAP bezahlt',
+    py_sub:'VIP wird automatisch aktiv — viel Spaß mit unbegrenzten Diagnosen 🌱',py_btn1:'📦 Meine Bestellungen',py_btn2:'Zur Startseite',
+    sm_title:'🧾 Abo-Verwaltung',sm_plan:'👑 VIP monatlich',sm_active:'Aktiv',sm_renew:'Nächste Verlängerung',sm_since:'Abonniert seit',
+    sm_usage:'Diagnosen diesen Monat',sm_auto:'Auto-Verlängerung',sm_auto_d:'Ausschalten, um die nächste Abbuchung zu stoppen',
+    sm_restore:'🔄 Käufe wiederherstellen (App Store)',sm_cancel:'Abo kündigen',
+    sm_note:'Das Abo wird über dein App-Store-Konto verwaltet. Kündigung gilt bis zum Periodenende.',
+    pt_title:'🌟 Meine Punkte',pt_bal_l:'Verfügbare Punkte',pt_rules_t:'📖 So funktionieren Punkte',
+    pt_rules:'Verdienen: Gerät koppeln +100 · Freund einladen +150 · täglich einchecken +5 · Einkauf 1 Pkt/¥1. Ausgeben: Shop-Gutscheine & VIP-Test. Punkte verfallen 12 Monate nach Erhalt.',
+    pt_h:'🧾 Punkteverlauf',pt_1k:'8. Nov',pt_1v:'Bonus für Gerätekopplung',pt_2k:'1. Nov',pt_2v:'Wöchentlicher Check-in',
+    pt_3k:'25. Okt',pt_3v:'¥15-Gutschein eingelöst',pt_4k:'10. Okt',pt_4v:'Freund eingeladen',pt_btn:'🎁 Jetzt einlösen',
+    cp_title:'🎟️ Meine Gutscheine',cp_t1:'Verfügbar',cp_t2:'Benutzt',cp_t3:'Abgelaufen',
+    cp_1v:'Ganzer Shop · läuft am 30. Nov 2026 ab',cp_use:'Benutzen ›',cp_2v:'Unbenutzt · läuft am 31. Dez 2026 ab',cp_act:'Aktivieren',
+    cp_3v:'Benutzt · 2. Nov 2026',
+    ep_title:'✏️ Profil bearbeiten',ep_av:'Avatar ändern',ep_nick:'Spitzname',ep_acct:'Konto',
+    hp_title:'📞 Hilfe & Support',hp_1q:'Gerät koppelt nicht?',
+    hp_1a:'Monitor neu starten (3s drücken), innerhalb 1 m vom Handy halten, Bluetooth erlaubt, dann neu scannen.',
+    hp_2q:'Wie funktionieren Punkte & Gutscheine?',hp_2a:'Punkte durch Koppeln, Einladen und Check-ins sammeln; gegen Shop-Gutscheine oder VIP-Test einlösen — automatisch an der Kasse.',
+    hp_3q:'Wie kündige ich mein Abo?',hp_3a:'iOS Einstellungen → Apple ID → Abos → plantemoji → Kündigen. VIP gilt bis zum Periodenende.',
+    hp_4q:'Sensordaten wirken falsch?',hp_4a:'„Sensor synchronisieren“ auf der Startseite nutzen. Bleibt es falsch: Geräteverwaltung → Firmware neu kalibrieren.',
+    hp_contact:'💬 Support kontaktieren (In-App-Chat)',
+    ab_ver:'Version 1.0.0 (Build 26)',ab_terms:'Nutzungsvereinbarung',ab_priv:'Datenschutzrichtlinie',ab_lic:'Open-Source-Lizenzen',
+    ab_rate:'Im App Store bewerten',ab_note:'© 2026 plantemoji · Jede Pflanze zum Lächeln bringen 😊',
+    m_orders:'Meine Bestellungen',m_device:'Geräteverwaltung',m_address:'Lieferadresse',m_submanage:'Abo-Verwaltung',m_about:'Über plantemoji'
+  },
+  fr:{
+    g_back:'Retour',g_save:'Enregistrer',g_change:'Changer ›',
+    t_rescan:'Nouveau scan…',t_rename:'Renommer l\'appareil (placeholder)',t_freq:'Modifier la fréquence (placeholder)',
+    t_adddev:'Multi-appareils est réservé aux VIP — passez VIP d\'abord',t_unbind:'La déconnexion demande confirmation ; données gardées 30 jours',
+    t_field:'Champ de formulaire (placeholder)',t_region:'Choisir la région (placeholder)',t_saved:'Enregistré ✓',t_avatar:'Changer l\'avatar (placeholder)',
+    t_cs:'Ouverture du chat support…',t_confirm:'Réception confirmée ✓',t_restore:'Restauration des achats App Store…',
+    t_cancel_sub:'Renouvellement annulé — VIP actif jusqu\'à la fin de la période',t_terms:'Conditions d\'utilisation (placeholder)',t_priv:'Politique de confidentialité (placeholder)',
+    t_lic:'Licences open-source (placeholder)',t_rate:'Ouvrir la note App Store',
+    hi_link_t:'📈 Historique des données',hi_link:'7 derniers jours ›',
+    sc_title:'📡 Recherche d\'appareils',sc_tip:'Approchez le téléphone à 1 m du capteur · Bluetooth activé ?',
+    sc_found:'2 appareils détectés à proximité',sc_rescan:'🔄 Resscanner',
+    sc_steps_t:'📋 Étapes de connexion',sc_s1:'Allumez le capteur (appui long 3s)',sc_s2:'Autorisez le Bluetooth pour l\'app',sc_s3:'Touchez l\'appareil ci-dessus pour connecter',
+    bo_title:'🎉 Connexion réussie !',bo_dev:'plantemoji_3C2A connecté',bo_pts:'+100 points crédités',
+    bo_sub:'Votre premier diagnostic IA est offert — regardez votre plante.',bo_btn:'Entrer dans l\'accueil plante',bo_dx:'Essayer le premier diagnostic',
+    dv_title:'🪴 Mes appareils',dv_online:'En ligne',dv_model:'Modèle',dv_batt:'Batterie',dv_batt_ok:'bonne',
+    dv_sig:'Signal',dv_sig_v:'Fort',dv_fw:'Firmware',dv_fw_ok:'à jour',
+    dv_rename:'Nom de l\'appareil',dv_freq:'Fréquence d\'envoi',dv_freq_v:'Toutes les 10 min · économie d\'énergie',
+    dv_plants:'Plantes associées',dv_plants_v:'Cactus Vert',dv_add:'＋ Ajouter un appareil (VIP · multi-appareils)',
+    dv_unbind:'Déconnecter cet appareil',dv_note:'Après déconnexion, les données restent 30 jours.',
+    hi_title:'📈 Historique des données',hi_seg1:'24 h',hi_seg2:'7 jours',hi_seg3:'30 jours',
+    hi_temp:'Température °C',hi_hum:'Humidité %',hi_soil_l:'Sol %',
+    hi_note:'Sync auto toutes les 10 min · touchez le graphique pour les détails (dev : SDK graphique réel)',
+    hi_records:'📋 Derniers relevés',hi_r1t:'Aujourd\'hui 09:00',hi_r2t:'Aujourd\'hui 08:00',hi_r3t:'Hier 09:00',hi_soil_l2:'sol',
+    dh_link:'Historique des diagnostics',
+    dr_title:'🩺 Rapport de diagnostic complet',dr_score_l:'Score global',dr_verdict:'En bonne santé · à surveiller',
+    dr_dims_t:'🔬 Détail par dimension',dr_d1k:'🌡️ Température',dr_d2k:'💧 Humidité de l\'air',dr_d3k:'🌱 Humidité du sol',dr_d4k:'☀️ Lumière',
+    dr_good:'Bon',dr_low:'Bas',dr_dry:'Bientôt sec',
+    dr_plan_t:'🗓️ Plan de soins 7 jours',dr_plan_p:'Jour 1–2 repos · Jour 3 arroser 30 ml · Jour 5 vaporiser les feuilles · Jour 7 nouveau diagnostic.',
+    dr_vip_t:'👑 Diagnostic expert (VIP)',dr_vip_p:'Analyse de risques par espèce, plan de saison et calendrier de fertilisation : niveau expert.',
+    dr_vip_btn:'Débloquer avec VIP',
+    dh_title:'🗂️ Historique des diagnostics',dh_hint:'Gratuit : 5 diagnostics/mois · VIP illimité',
+    dh_1:'8 nov · Cactus Vert',dh_1v:'En forme · sol un peu sec · voir le rapport ›',
+    dh_2:'5 nov · Cactus Vert',dh_2v:'Un peu sec · arrosage conseillé · voir le rapport ›',
+    dh_3:'30 oct · Pot de menthe',dh_3v:'Très vigoureux · rien à faire · voir le rapport ›',
+    od_title:'📦 Mes commandes',od_t1:'Toutes',od_t2:'À expédier',od_t3:'Expédiées',od_t4:'Terminées',
+    od_1_no:'N° PE20261108001',od_1_st:'Expédiée',od_1_items:'🌡️ Moniteur Pro ×1',od_1_paid:'Payée via App Store IAP',od_1_act:'Suivre ›',
+    od_2_no:'N° PE20261101002',od_2_st:'Terminée',od_2_items:'💊 Kit nutriments ×2 · 🪴 Pot ×1',od_2_paid:'Payée via App Store IAP',od_2_act:'Voir ›',
+    odt_title:'🧾 Détail de commande',odt_track_t:'SF1234567890 · SF Express',
+    odt_tl1:'Commande passée',odt_tl2:'Payée (App Store IAP)',odt_tl3:'Expédiée',odt_tl3v:'En transit vers le hub de Shenzhen',odt_tl4:'Livrée',
+    odt_no:'N° de commande',odt_pay_t:'Paiement',odt_pay_v:'App Store IAP',odt_amt:'Total',
+    odt_btn1:'💬 Contacter le vendeur',odt_btn2:'✅ Confirmer la réception',
+    ad_title:'📍 Adresse de livraison',ad_def:'Par défaut',ad_2n:'🏢 Bureau · 139****6666',
+    ad_2v:'Tour Innovation B, Futian, Shenzhen',ad_edit:'Modifier',ad_add:'＋ Nouvelle adresse',
+    ae_title:'✏️ Modifier l\'adresse',ae_f1:'Destinataire',ae_f2:'Téléphone',ae_f3:'Région',ae_f3_v:'Guangdong · Shenzhen · Nanshan ›',
+    ae_f4:'Adresse',ae_f4_v:'1 rue XX, Parc scientifique',ae_def:'Définir par défaut',
+    py_ok:'Paiement réussi !',py_amt:'¥151 payés via App Store IAP',
+    py_sub:'Le VIP s\'activera automatiquement — profitez des diagnostics illimités 🌱',py_btn1:'📦 Mes commandes',py_btn2:'Retour à l\'accueil',
+    sm_title:'🧾 Abonnement',sm_plan:'👑 VIP mensuel',sm_active:'Actif',sm_renew:'Prochain renouvellement',sm_since:'Abonné depuis',
+    sm_usage:'Diagnostics ce mois',sm_auto:'Renouvellement auto',sm_auto_d:'Désactivez pour arrêter le prochain prélèvement',
+    sm_restore:'🔄 Restaurer les achats (App Store)',sm_cancel:'Annuler l\'abonnement',
+    sm_note:'L\'abonnement est géré via votre compte App Store. L\'annulation garde le VIP jusqu\'à la fin de la période.',
+    pt_title:'🌟 Mes points',pt_bal_l:'Points disponibles',pt_rules_t:'📖 Fonctionnement des points',
+    pt_rules:'Gagner : connecter un appareil +100 · inviter un ami +150 · check-in +5 · achats 1 pt/¥1. Dépenser : bons boutique & essai VIP. Points valables 12 mois.',
+    pt_h:'🧾 Historique des points',pt_1k:'8 nov',pt_1v:'Bonus connexion appareil',pt_2k:'1 nov',pt_2v:'Check-in hebdo',
+    pt_3k:'25 oct',pt_3v:'Bon ¥15 échangé',pt_4k:'10 oct',pt_4v:'Ami invité',pt_btn:'🎁 Échanger',
+    cp_title:'🎟️ Mes bons',cp_t1:'Disponibles',cp_t2:'Utilisés',cp_t3:'Expirés',
+    cp_1v:'Tout le magasin · expire le 30 nov 2026',cp_use:'Utiliser ›',cp_2v:'Inutilisé · expire le 31 déc 2026',cp_act:'Activer',
+    cp_3v:'Utilisé · 2 nov 2026',
+    ep_title:'✏️ Modifier le profil',ep_av:'Changer l\'avatar',ep_nick:'Pseudo',ep_acct:'Compte',
+    hp_title:'📞 Aide & support',hp_1q:'L\'appareil ne se connecte pas ?',
+    hp_1a:'Redémarrez le capteur (3s), gardez-le à 1 m du téléphone, vérifiez le Bluetooth, puis rescannez.',
+    hp_2q:'Points et bons, comment ça marche ?',hp_2a:'Gagnez des points via connexion, invitations et check-ins ; échangez contre des bons boutique ou un essai VIP — déduits automatiquement.',
+    hp_3q:'Comment annuler l\'abonnement ?',hp_3a:'Réglages iOS → Apple ID → Abonnements → plantemoji → Annuler. VIP actif jusqu\'à la fin de la période.',
+    hp_4q:'Données du capteur étranges ?',hp_4a:'Utilisez « Synchroniser le capteur » sur l\'accueil. Si ça persiste, recalibrez dans Gestion des appareils → Firmware.',
+    hp_contact:'💬 Contacter le support (chat intégré)',
+    ab_ver:'Version 1.0.0 (build 26)',ab_terms:'Conditions d\'utilisation',ab_priv:'Confidentialité',ab_lic:'Licences open-source',
+    ab_rate:'Notez-nous sur l\'App Store',ab_note:'© 2026 plantemoji · Faites sourire chaque plante 😊',
+    m_orders:'Mes commandes',m_device:'Gestion des appareils',m_address:'Adresse de livraison',m_submanage:'Gestion d\'abonnement',m_about:'À propos de plantemoji'
+  }};
+  for(const l in I18N3) Object.assign(I18N[l],I18N3[l]);
+  const I18N4={
+  es:{
+    g_back:'Volver',g_save:'Guardar',g_change:'Cambiar ›',
+    t_rescan:'Escaneando de nuevo…',t_rename:'Renombrar dispositivo (placeholder)',t_freq:'Cambiar frecuencia (placeholder)',
+    t_adddev:'Multidispositivo es función VIP — hazte VIP primero',t_unbind:'Desvincular requiere confirmación; datos guardados 30 días',
+    t_field:'Campo del formulario (placeholder)',t_region:'Elegir región (placeholder)',t_saved:'Guardado ✓',t_avatar:'Cambiar avatar (placeholder)',
+    t_cs:'Abriendo chat de soporte…',t_confirm:'Recepción confirmada ✓',t_restore:'Restaurando compras del App Store…',
+    t_cancel_sub:'Renovación cancelada — VIP activo hasta el fin del período',t_terms:'Términos de uso (placeholder)',t_priv:'Política de privacidad (placeholder)',
+    t_lic:'Licencias open-source (placeholder)',t_rate:'Abrir valoración en App Store',
+    hi_link_t:'📈 Historial de datos',hi_link:'Últimos 7 días ›',
+    sc_title:'📡 Buscando dispositivos',sc_tip:'Acerca el móvil a 1 m del monitor · con Bluetooth activado',
+    sc_found:'2 dispositivos encontrados cerca',sc_rescan:'🔄 Volver a escanear',
+    sc_steps_t:'📋 Pasos de emparejamiento',sc_s1:'Enciende el monitor (pulsación larga 3s)',sc_s2:'Concede permiso Bluetooth a la app',sc_s3:'Toca el dispositivo de arriba para emparejar',
+    bo_title:'¡Vinculado con éxito!',bo_dev:'plantemoji_3C2A conectado',bo_pts:'+100 puntos acreditados',
+    bo_sub:'Tu primer diagnóstico IA es gratis — echa un vistazo a tu planta.',bo_btn:'Entrar al inicio de plantas',bo_dx:'Probar primer diagnóstico',
+    dv_title:'🪴 Mis dispositivos',dv_online:'En línea',dv_model:'Modelo',dv_batt:'Batería',dv_batt_ok:'bien',
+    dv_sig:'Señal',dv_sig_v:'Fuerte',dv_fw:'Firmware',dv_fw_ok:'última',
+    dv_rename:'Nombre del dispositivo',dv_freq:'Frecuencia de envío',dv_freq_v:'Cada 10 min · ahorro de energía',
+    dv_plants:'Plantas vinculadas',dv_plants_v:'Cactus Verde',dv_add:'＋ Añadir dispositivo (VIP · multidispositivo)',
+    dv_unbind:'Desvincular este dispositivo',dv_note:'Al desvincular, los datos se guardan 30 días por si lo vuelves a vincular.',
+    hi_title:'📈 Historial de datos',hi_seg1:'24 h',hi_seg2:'7 días',hi_seg3:'30 días',
+    hi_temp:'Temperatura °C',hi_hum:'Humedad %',hi_soil_l:'Suelo %',
+    hi_note:'Sincronización automática cada 10 min · toca el gráfico para detalles (dev: SDK de gráficos real)',
+    hi_records:'📋 Registros recientes',hi_r1t:'Hoy 09:00',hi_r2t:'Hoy 08:00',hi_r3t:'Ayer 09:00',hi_soil_l2:'suelo',
+    dh_link:'Historial de diagnósticos',
+    dr_title:'🩺 Informe completo',dr_score_l:'Puntuación global',dr_verdict:'Sano · seguir vigilando',
+    dr_dims_t:'🔬 Desglose por dimensión',dr_d1k:'🌡️ Temperatura',dr_d2k:'💧 Humedad del aire',dr_d3k:'🌱 Humedad del suelo',dr_d4k:'☀️ Luz',
+    dr_good:'Bien',dr_low:'Baja',dr_dry:'Seco pronto',
+    dr_plan_t:'🗓️ Plan de cuidados 7 días',dr_plan_p:'Día 1–2 descanso · Día 3 regar 30 ml · Día 5 pulverizar hojas · Día 7 repetir diagnóstico.',
+    dr_vip_t:'👑 Diagnóstico experto (VIP)',dr_vip_p:'Análisis de riesgos por especie, plan de temporada y calendario de abonado: nivel experto.',
+    dr_vip_btn:'Desbloquear con VIP',
+    dh_title:'🗂️ Historial de diagnósticos',dh_hint:'Gratis: 5 diagnósticos/mes · VIP ilimitado',
+    dh_1:'8 nov · Cactus Verde',dh_1v:'Sano · suelo algo seco · ver informe completo ›',
+    dh_2:'5 nov · Cactus Verde',dh_2v:'Algo seco · conviene regar · ver informe completo ›',
+    dh_3:'30 oct · Maceta de menta',dh_3v:'En plena forma · sin acciones · ver informe completo ›',
+    od_title:'📦 Mis pedidos',od_t1:'Todos',od_t2:'Por enviar',od_t3:'Enviados',od_t4:'Completados',
+    od_1_no:'N.º PE20261108001',od_1_st:'Enviado',od_1_items:'🌡️ Monitor Pro ×1',od_1_paid:'Pagado vía App Store IAP',od_1_act:'Seguir ›',
+    od_2_no:'N.º PE20261101002',od_2_st:'Completado',od_2_items:'💊 Kit nutrientes ×2 · 🪴 Maceta ×1',od_2_paid:'Pagado vía App Store IAP',od_2_act:'Ver ›',
+    odt_title:'🧾 Detalle del pedido',odt_track_t:'SF1234567890 · SF Express',
+    odt_tl1:'Pedido realizado',odt_tl2:'Pagado (App Store IAP)',odt_tl3:'Enviado',odt_tl3v:'En tránsito al centro de Shenzhen',odt_tl4:'Entregado',
+    odt_no:'N.º de pedido',odt_pay_t:'Pago',odt_pay_v:'App Store IAP',odt_amt:'Total del pedido',
+    odt_btn1:'💬 Contactar al vendedor',odt_btn2:'✅ Confirmar recepción',
+    ad_title:'📍 Dirección de envío',ad_def:'Predeterminada',ad_2n:'🏢 Oficina · 139****6666',
+    ad_2v:'Torre Innovation B, Futian, Shenzhen',ad_edit:'Editar',ad_add:'＋ Añadir dirección',
+    ae_title:'✏️ Editar dirección',ae_f1:'Destinatario',ae_f2:'Teléfono',ae_f3:'Región',ae_f3_v:'Guangdong · Shenzhen · Nanshan ›',
+    ae_f4:'Dirección',ae_f4_v:'Calle XX 1, Parque Tecnológico',ae_def:'Establecer como predeterminada',
+    py_ok:'¡Pago realizado!',py_amt:'¥151 pagados vía App Store IAP',
+    py_sub:'El VIP se activará automáticamente — disfruta de diagnósticos ilimitados 🌱',py_btn1:'📦 Mis pedidos',py_btn2:'Volver al inicio',
+    sm_title:'🧾 Suscripción',sm_plan:'👑 VIP mensual',sm_active:'Activa',sm_renew:'Próxima renovación',sm_since:'Suscrito desde',
+    sm_usage:'Diagnósticos este mes',sm_auto:'Renovación automática',sm_auto_d:'Desactívala para detener el próximo cobro',
+    sm_restore:'🔄 Restaurar compras (App Store)',sm_cancel:'Cancelar suscripción',
+    sm_note:'La suscripción se gestiona en tu cuenta del App Store. Al cancelar, el VIP sigue hasta el fin del período.',
+    pt_title:'🌟 Mis puntos',pt_bal_l:'Puntos disponibles',pt_rules_t:'📖 Cómo funcionan los puntos',
+    pt_rules:'Ganar: vincular dispositivo +100 · invitar amigo +150 · check-in diario +5 · compras 1 pt/¥1. Gastar: cupones y prueba VIP. Los puntos caducan a los 12 meses.',
+    pt_h:'🧾 Historial de puntos',pt_1k:'8 nov',pt_1v:'Bonus por vincular dispositivo',pt_2k:'1 nov',pt_2v:'Check-in semanal',
+    pt_3k:'25 oct',pt_3v:'Cupón de ¥15 canjeado',pt_4k:'10 oct',pt_4v:'Amigo invitado',pt_btn:'🎁 Canjear',
+    cp_title:'🎟️ Mis cupones',cp_t1:'Disponibles',cp_t2:'Usados',cp_t3:'Caducados',
+    cp_1v:'Toda la tienda · caduca el 30 nov 2026',cp_use:'Usar ›',cp_2v:'Sin usar · caduca el 31 dic 2026',cp_act:'Activar',
+    cp_3v:'Usado · 2 nov 2026',
+    ep_title:'✏️ Editar perfil',ep_av:'Cambiar avatar',ep_nick:'Apodo',ep_acct:'Cuenta',
+    hp_title:'📞 Ayuda y soporte',hp_1q:'¿El dispositivo no se empareja?',
+    hp_1a:'Reinicia el monitor (3s), mantenlo a 1 m del móvil, verifica el Bluetooth y vuelve a escanear.',
+    hp_2q:'¿Cómo funcionan puntos y cupones?',hp_2a:'Gana puntos vinculando, invitando amigos y con check-ins; canjéalos por cupones o prueba VIP — se descuentan automáticamente.',
+    hp_3q:'¿Cómo cancelo mi suscripción?',hp_3a:'Ajustes de iOS → Apple ID → Suscripciones → plantemoji → Cancelar. El VIP sigue activo hasta el fin del período.',
+    hp_4q:'¿Datos del sensor raros?',hp_4a:'Usa «Sincronizar sensor» en el inicio. Si persiste, recalibra en Gestión de dispositivos → Firmware.',
+    hp_contact:'💬 Contactar soporte (chat integrado)',
+    ab_ver:'Versión 1.0.0 (build 26)',ab_terms:'Términos de uso',ab_priv:'Privacidad',ab_lic:'Licencias open-source',
+    ab_rate:'Valóranos en el App Store',ab_note:'© 2026 plantemoji · Logrando que cada planta sonría 😊',
+    m_orders:'Mis pedidos',m_device:'Gestión de dispositivos',m_address:'Dirección de envío',m_submanage:'Gestión de suscripción',m_about:'Acerca de plantemoji'
+  }};
+  for(const l in I18N4) Object.assign(I18N[l],I18N4[l]);
+  function t(k){ return (I18N[lang]&&I18N[lang][k])||I18N.en[k]||k; }
+  function applyLang(){
+    document.querySelectorAll('[data-i18n]').forEach(el=>{ el.innerHTML=t(el.dataset.i18n); });
+    document.getElementById('langCur').textContent=LANGS[lang]+' ›';
+    document.querySelectorAll('.lang-opt').forEach(o=>o.classList.toggle('on',o.dataset.lang===lang));
+    document.documentElement.lang=(lang==='zh')?'zh-CN':lang;
+  }
+  function setLang(l){ lang=l; applyLang(); closeLang(); }
+  applyLang();
+</script>
+</body>
+</html>

@@ -1,0 +1,1467 @@
+openapi: 3.0.3
+info:
+  title: plantemoji API
+  version: 1.0.0
+  description: |
+    API for the plantemoji iOS app and its companion web simulator.
+
+    Conventions (details in doc/API.md):
+
+    * Base path `/api/v1`. JSON, snake_case. Ids are UUID strings. Units are °C and %.
+    * `Authorization: Bearer <access token>`. A resource you do not own is a 404.
+    * A field with no value is omitted. The API never sends `null`. Arrays are always present.
+      (Only the two upload schemas a device fills in, `ReadingInput` and `DeviceReport`,
+      accept `null` from the sender.)
+    * Timestamps are UTC with whole seconds, e.g. `2026-11-19T08:00:00Z`.
+    * Errors have the shape of `Error`. `code` is stable and is what clients localise by;
+      new codes may be added, so treat unknown codes as a generic failure.
+    * String values described as "open set" may gain new values; clients must tolerate unknown ones.
+    * Language: `?lang=`, then `Accept-Language`, then the account language, then English.
+    * Text the client sends is one line: control characters (line breaks, tabs, NUL) are
+      refused with `422 invalid_request`. Lengths are counted in Unicode code points.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: meta
+  - name: i18n
+  - name: auth
+  - name: installations
+  - name: me
+  - name: home
+  - name: devices
+  - name: plants
+  - name: diagnoses
+  - name: device-ingest
+
+paths:
+  /app/config:
+    get:
+      tags: [meta]
+      operationId: getAppConfig
+      summary: Static configuration the app needs before sign-in
+      responses:
+        '200':
+          description: Configuration
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppConfig' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /i18n/locales:
+    get:
+      tags: [i18n]
+      operationId: listLocales
+      summary: Languages the backend can deliver
+      responses:
+        '200':
+          description: Enabled languages, default first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LocaleList' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /i18n/bundles/{locale}:
+    get:
+      tags: [i18n]
+      operationId: getBundle
+      summary: All UI strings for one language, merged over English
+      description: |
+        Keys missing in the requested language carry the English text, so a client never has a
+        missing key. Send the previous `ETag` in `If-None-Match` to get `304` when nothing changed.
+      parameters:
+        - name: locale
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]+$', minLength: 2, maxLength: 16 }
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string, pattern: '^[\x20-\x7E]*$', maxLength: 200 }
+      responses:
+        '200':
+          description: The bundle
+          headers:
+            ETag:
+              required: true
+              schema: { type: string }
+            Cache-Control:
+              required: true
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Bundle' }
+        '304':
+          description: Not modified
+          headers:
+            ETag:
+              required: true
+              schema: { type: string }
+        default: { $ref: '#/components/responses/Error' }
+
+  /installations/{installation_id}:
+    put:
+      tags: [installations]
+      operationId: putInstallation
+      summary: Register or update this app install
+      description: |
+        Call on every launch, before and after sign-in. `installation_id` is a UUID the app
+        generates once and keeps (Keychain). The same id goes in the `X-Installation-Id`
+        header of every request. When the call carries a valid bearer token the install is
+        linked to that account.
+
+        The call never fails because of the account: with a token that is expired or no
+        longer valid it is treated as coming from nobody (an existing link is kept), and it
+        also works while the account's deletion is pending. Do not use it to test a token.
+      parameters:
+        - $ref: '#/components/parameters/InstallationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InstallationUpdate' }
+      responses:
+        '200':
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Installation' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/code:
+    post:
+      tags: [auth]
+      operationId: requestCode
+      summary: Send a sign-in code by email or SMS
+      description: |
+        The answer is the same whether or not an account exists. A new code can be requested
+        after `resend_after_s` (error `otp_cooldown` before that). Five wrong codes lock the
+        identifier for a while (`otp_locked`).
+      parameters:
+        - $ref: '#/components/parameters/InstallationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeRequest' }
+      responses:
+        '200':
+          description: Code sent
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CodeChallenge' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/verify:
+    post:
+      tags: [auth]
+      operationId: verifyCode
+      summary: Exchange a code for a session; creates the account on first use
+      parameters:
+        - $ref: '#/components/parameters/InstallationIdHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CodeVerification' }
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refreshSession
+      summary: Get a new access token; the refresh token rotates
+      description: |
+        Always store the returned `refresh_token`. Retrying with the previous one within a
+        minute (lost response, two refreshes racing) returns the same new token. An older
+        token ends the session (`session_revoked`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshRequest' }
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tokens' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: End the current session
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Signed out }
+        default: { $ref: '#/components/responses/Error' }
+
+  /me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: The signed-in account, membership, points and diagnosis allowance
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [me]
+      operationId: updateMe
+      summary: Change profile and preferences
+      description: Send only the fields to change. An empty `nickname` clears it.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MeUpdate' }
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /me/deletion:
+    post:
+      tags: [me]
+      operationId: requestDeletion
+      summary: Ask for the account to be deleted
+      description: |
+        Takes effect in two stages (PRD FR-12). Immediately: devices are unbound, every
+        session including this one ends, nothing is sent to the account. After
+        `purge_after`: the account and its data are erased. Until then the owner can sign
+        in again and withdraw the request; while it is pending only `GET /me`,
+        `DELETE /me/deletion` and `POST /auth/logout` are available
+        (`account_pending_deletion` otherwise).
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Deletion scheduled
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeletionStatus' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [me]
+      operationId: withdrawDeletion
+      summary: Withdraw a pending deletion request
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: The account is active again
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /points:
+    get:
+      tags: [me]
+      operationId: getPoints
+      summary: Points balance and history, newest first
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Balance and entries
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PointsPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /me/avatar:
+    put:
+      tags: [me]
+      operationId: putAvatar
+      summary: Upload a profile picture
+      description: |
+        Send the image bytes as the body with `Content-Type: image/jpeg` or `image/png`
+        (at most 5 MB). The server re-encodes the picture.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          image/*:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [me]
+      operationId: deleteAvatar
+      summary: Remove the profile picture
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /home:
+    get:
+      tags: [home]
+      operationId: getHome
+      summary: Everything the Monitor tab needs, in one call
+      description: |
+        `binding_state` decides the screen: `unbound` shows onboarding, `bound` shows the
+        monitoring home. Poll again after `refresh_after_s` while the app is in the foreground.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Home
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Home' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /devices:
+    get:
+      tags: [devices]
+      operationId: listDevices
+      summary: Devices bound to this account
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Devices
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DeviceList' }
+        default: { $ref: '#/components/responses/Error' }
+    post:
+      tags: [devices]
+      operationId: bindDevice
+      summary: Bind a device to this account
+      description: |
+        `serial` and `claim_code` are read from the monitor over Bluetooth while it is in
+        pairing mode. A device belongs to one account at a time
+        (`device_bound_elsewhere`); an account has one device in this release
+        (`device_limit_reached`). Binding the device you already have is not an error
+        (`already_bound: true`). The first bind of an account, with a monitor that has never
+        earned it, awards the bind bonus.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceBindRequest' }
+      responses:
+        '200':
+          description: Bound
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BindResult' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /devices/{device_id}:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    get:
+      tags: [devices]
+      operationId: getDevice
+      summary: One bound device
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Device' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [devices]
+      operationId: updateDevice
+      summary: Rename a device or change its reporting interval
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeviceUpdate' }
+      responses:
+        '200':
+          description: Updated device
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Device' }
+        default: { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [devices]
+      operationId: unbindDevice
+      summary: Unbind a device
+      description: |
+        From this moment the plant's readings and reports are no longer readable and
+        nothing is sent about it. The app must clear its local copy.
+      security: [{ bearerAuth: [] }]
+      responses:
+        '204': { description: Unbound }
+        default: { $ref: '#/components/responses/Error' }
+
+  /devices/{device_id}/readings:
+    parameters:
+      - $ref: '#/components/parameters/DeviceId'
+    post:
+      tags: [devices]
+      operationId: uploadReadings
+      summary: Upload readings the app collected from the device
+      description: |
+        For monitors that talk to the phone only. Send what the device buffered, oldest or
+        newest first, at most 500 per call. Uploading the same reading twice is harmless.
+        Each reading is judged on its own; see `rejected`. Apply `desired` to the device.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadingsUpload' }
+      responses:
+        '200':
+          description: Result per batch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingsUploadResult' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /ingest/devices/{serial}/readings:
+    post:
+      tags: [device-ingest]
+      operationId: ingestDeviceReadings
+      summary: Upload readings directly from a device
+      description: For monitors with their own network connection. Same body and result as the app upload.
+      security: [{ deviceKey: [] }]
+      parameters:
+        - name: serial
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{4,64}$', maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadingsUpload' }
+      responses:
+        '200':
+          description: Result per batch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingsUploadResult' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /plants:
+    get:
+      tags: [plants]
+      operationId: listPlants
+      summary: Plants of this account
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Plants
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlantList' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /plants/{plant_id}:
+    parameters:
+      - $ref: '#/components/parameters/PlantId'
+    get:
+      tags: [plants]
+      operationId: getPlant
+      summary: One plant
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Plant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plant' }
+        default: { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [plants]
+      operationId: updatePlant
+      summary: Change a plant's name, location, type or watering reminder
+      description: Send only the fields to change. An empty `location` clears it.
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlantUpdate' }
+      responses:
+        '200':
+          description: Updated plant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Plant' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /plants/{plant_id}/history:
+    get:
+      tags: [plants]
+      operationId: getPlantHistory
+      summary: Chart data and statistics for 24 hours, 7 days or 30 days
+      description: |
+        Buckets are 10 minutes for `24h`, one hour for `7d` and one calendar day for `30d`,
+        cut in the given time zone (default: the account's). Buckets without readings are
+        left out.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PlantId'
+        - name: range
+          in: query
+          required: true
+          schema: { type: string, enum: [24h, 7d, 30d] }
+        - name: tz
+          in: query
+          required: false
+          description: IANA time zone for the bucket boundaries.
+          schema: { type: string, pattern: '^[A-Za-z0-9_+/-]+$', maxLength: 64 }
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/History' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /plants/{plant_id}/readings:
+    get:
+      tags: [plants]
+      operationId: listPlantReadings
+      summary: Recent readings, newest first
+      description: Pass the newest `measured_at` you already hold as `after` to fetch only what is new.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/PlantId'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - name: after
+          in: query
+          required: false
+          schema: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Readings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReadingPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /species:
+    get:
+      tags: [plants]
+      operationId: listSpecies
+      summary: Plant types to choose from, with their ideal ranges
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Filter by name (in the request's language) or Latin name.
+          schema: { type: string, pattern: '^[^\x00-\x1F\x7F]*$', maxLength: 60 }
+      responses:
+        '200':
+          description: Plant types
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SpeciesList' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /diagnosis-quota:
+    get:
+      tags: [diagnoses]
+      operationId: getDiagnosisQuota
+      summary: The free diagnosis allowance for the current month
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Allowance
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiagnosisQuota' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /diagnoses:
+    post:
+      tags: [diagnoses]
+      operationId: createDiagnosis
+      summary: Generate a diagnosis for a plant
+      description: |
+        Uses one diagnosis of the monthly allowance unless the account is VIP
+        (`diagnosis_quota_exhausted` when none is left). Not possible while the device is
+        offline (`device_offline`) or before the first reading (`no_readings`).
+        `Idempotency-Key` (any unique string, e.g. a UUID per tap) makes a retry return the
+        same report instead of using the allowance twice.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, pattern: '^[\x21-\x7E]+$', minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DiagnosisRequest' }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Diagnosis' }
+        default: { $ref: '#/components/responses/Error' }
+    get:
+      tags: [diagnoses]
+      operationId: listDiagnoses
+      summary: Past reports, newest first
+      description: Reading past reports never uses the allowance.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Reports
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DiagnosisPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /diagnoses/{diagnosis_id}:
+    get:
+      tags: [diagnoses]
+      operationId: getDiagnosis
+      summary: One report, in the request's language
+      description: The expert section is filled only while the reader is VIP; otherwise `expert.locked` is true.
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: diagnosis_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The report
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Diagnosis' }
+        default: { $ref: '#/components/responses/Error' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        The access token from `POST /auth/verify` or `POST /auth/refresh`. It is checked
+        before the request body is read. Failures are `401` with one of these codes:
+
+        * `token_expired`: refresh once (`POST /auth/refresh`) and repeat the call.
+        * `unauthorized`: no token, or one the server cannot read. If a token was sent,
+          refresh once and repeat; if it is refused again, sign out.
+        * `session_revoked`: the session is over (signed out, account deleted, refresh
+          token replayed). Drop the tokens and show sign-in.
+
+        `POST /auth/refresh` itself answers `401 refresh_token_invalid` or
+        `401 session_revoked` when the refresh token is no longer good.
+    deviceKey:
+      type: apiKey
+      in: header
+      name: X-Device-Key
+      description: The monitor's own upload key. A missing or wrong key is `401 device_key_invalid`.
+
+  parameters:
+    InstallationIdPath:
+      name: installation_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    InstallationIdHeader:
+      name: X-Installation-Id
+      in: header
+      required: false
+      description: The app install making the call (see `PUT /installations/{installation_id}`).
+      schema: { type: string, format: uuid }
+    DeviceId:
+      name: device_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PlantId:
+      name: plant_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size. Each list documents its default; the maximum is 100.
+      schema: { type: integer, format: int32, minimum: 1, maximum: 100 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The `next_cursor` of the previous page.
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]+$', maxLength: 500 }
+
+  responses:
+    Error:
+      description: Any failure. Branch on `code`.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Timestamp:
+      type: string
+      format: date-time
+      description: UTC, whole seconds.
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$'
+      example: '2026-11-19T08:00:00Z'
+
+    Error:
+      type: object
+      required: [code, detail, request_id]
+      properties:
+        code:
+          type: string
+          description: |
+            Stable machine-readable code (open set), e.g. `device_bound_elsewhere`. Every
+            operation can also answer `invalid_request` (422, `params.fields`),
+            `malformed_request` (400), `payload_too_large` (413, `params.max_bytes`),
+            `rate_limited` (429, `params.retry_after_s`), `not_found` (404), the 401 codes
+            described under `bearerAuth`, `account_pending_deletion` (403) and
+            `internal_error` (500). The full list is in doc/API.md, section 6.
+        detail:
+          type: string
+          description: Human-readable message in the request's language. Not for branching.
+        params:
+          type: object
+          description: Values that belong to the code, e.g. `retry_after_s`, `fields`.
+          additionalProperties: true
+        request_id:
+          type: string
+
+    AppConfig:
+      type: object
+      required: [min_app_version, legal, locales, default_locale, auth, limits, server_time]
+      properties:
+        min_app_version: { type: string, example: 1.0.0 }
+        legal: { $ref: '#/components/schemas/LegalLinks' }
+        locales:
+          type: array
+          items: { type: string }
+          example: [en, de, fr, es, zh]
+        default_locale: { type: string, example: en }
+        auth: { $ref: '#/components/schemas/AuthMethods' }
+        limits: { $ref: '#/components/schemas/Limits' }
+        server_time: { $ref: '#/components/schemas/Timestamp' }
+
+    LegalLinks:
+      type: object
+      required: [terms_url, privacy_url, support_url]
+      properties:
+        terms_url: { type: string }
+        privacy_url: { type: string }
+        support_url: { type: string }
+
+    AuthMethods:
+      type: object
+      required: [email, phone, code_length, resend_after_s]
+      properties:
+        email: { type: boolean, description: Sign-in by email code is available. }
+        phone: { type: boolean, description: Sign-in by SMS code is available. }
+        code_length: { type: integer, format: int32, example: 6 }
+        resend_after_s: { type: integer, format: int32, example: 60 }
+
+    Limits:
+      type: object
+      required:
+        - free_diagnoses_per_month
+        - max_devices_per_account
+        - device_name_max_length
+        - report_intervals_min
+        - offline_after_s
+        - readings_max_batch
+        - unbind_retention_days
+        - account_deletion_grace_days
+        - avatar_max_bytes
+      properties:
+        free_diagnoses_per_month: { type: integer, format: int32, example: 5 }
+        max_devices_per_account: { type: integer, format: int32, example: 1 }
+        device_name_max_length: { type: integer, format: int32, example: 20 }
+        report_intervals_min:
+          type: array
+          items: { type: integer, format: int32 }
+          example: [10, 30, 60]
+        offline_after_s: { type: integer, format: int32, example: 7200 }
+        readings_max_batch: { type: integer, format: int32, example: 500 }
+        unbind_retention_days:
+          type: integer
+          format: int32
+          example: 30
+          description: How long a plant's data is kept after its device is unbound, for binding the same device again. 0 means it is deleted at once.
+        account_deletion_grace_days:
+          type: integer
+          format: int32
+          example: 7
+          description: How long a deletion request can be withdrawn.
+        avatar_max_bytes: { type: integer, format: int32, example: 5242880 }
+
+    Locale:
+      type: object
+      required: [code, name, is_default, version]
+      properties:
+        code: { type: string, example: de }
+        name: { type: string, description: The language's own name., example: Deutsch }
+        is_default: { type: boolean }
+        version:
+          type: string
+          description: Changes whenever the bundle's content changes (same value as the bundle's ETag).
+
+    LocaleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Locale' }
+
+    Bundle:
+      type: object
+      required: [locale, version, messages]
+      properties:
+        locale: { type: string }
+        version: { type: string }
+        messages:
+          type: object
+          description: Key to text. Placeholders are written `{name}`.
+          additionalProperties: { type: string }
+
+    InstallationUpdate:
+      type: object
+      required: [platform]
+      properties:
+        platform: { type: string, enum: [ios, web] }
+        app_version: { type: string, pattern: '^[\x20-\x7E]*$', maxLength: 40 }
+        os_version: { type: string, pattern: '^[\x20-\x7E]*$', maxLength: 40 }
+        device_model: { type: string, pattern: '^[\x20-\x7E]*$', maxLength: 80 }
+        locale:
+          type: string
+          pattern: '^[\x21-\x7E]*$'
+          maxLength: 100
+          description: The app's current language tag. A tag the server cannot read is ignored, not an error.
+          example: de-DE
+        timezone:
+          type: string
+          pattern: '^[\x21-\x7E]*$'
+          maxLength: 64
+          description: IANA time zone. A zone the server does not know is ignored, not an error.
+          example: Europe/Berlin
+        push_token: { type: string, pattern: '^[\x21-\x7E]*$', maxLength: 512, description: APNs device token (hex). Used from the push milestone on. }
+        push_environment: { type: string, enum: [sandbox, production] }
+        push_authorization: { type: string, enum: [not_determined, denied, authorized, provisional, ephemeral] }
+
+    Installation:
+      type: object
+      required: [id, platform, linked, first_seen_at, last_seen_at]
+      properties:
+        id: { type: string, format: uuid }
+        platform: { type: string }
+        linked: { type: boolean, description: True when the install is linked to an account. }
+        first_seen_at: { $ref: '#/components/schemas/Timestamp' }
+        last_seen_at: { $ref: '#/components/schemas/Timestamp' }
+
+    CodeRequest:
+      type: object
+      required: [channel, identifier]
+      properties:
+        channel: { type: string, enum: [email, phone] }
+        identifier:
+          type: string
+          pattern: '^[^\x00-\x1F\x7F]*$'
+          minLength: 3
+          maxLength: 254
+          description: An email address, or a phone number in international format (+4915112345678).
+
+    CodeChallenge:
+      type: object
+      required: [challenge_id, channel, expires_in_s, resend_after_s]
+      properties:
+        challenge_id: { type: string, format: uuid }
+        channel: { type: string }
+        expires_in_s: { type: integer, format: int32 }
+        resend_after_s: { type: integer, format: int32 }
+
+    CodeVerification:
+      type: object
+      required: [challenge_id, code]
+      properties:
+        challenge_id: { type: string, format: uuid }
+        code: { type: string, pattern: '^[0-9]{6}$', maxLength: 6 }
+
+    RefreshRequest:
+      type: object
+      required: [refresh_token]
+      properties:
+        refresh_token: { type: string, pattern: '^[A-Za-z0-9._-]+$', minLength: 20, maxLength: 200 }
+
+    Tokens:
+      type: object
+      required: [access_token, token_type, expires_in_s, refresh_token]
+      properties:
+        access_token: { type: string, description: Send as `Authorization` `Bearer`. Short-lived. }
+        token_type: { type: string, example: Bearer }
+        expires_in_s: { type: integer, format: int32 }
+        refresh_token: { type: string, description: Keep in the Keychain. Changes on every refresh. }
+
+    Session:
+      type: object
+      required: [tokens, user, is_new_user]
+      properties:
+        tokens: { $ref: '#/components/schemas/Tokens' }
+        user: { $ref: '#/components/schemas/User' }
+        is_new_user: { type: boolean }
+
+    User:
+      type: object
+      required: [id, language, temperature_unit, timezone, role, status, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string }
+        phone: { type: string }
+        nickname: { type: string }
+        avatar_url: { type: string }
+        language: { type: string, example: en }
+        temperature_unit: { $ref: '#/components/schemas/TemperatureUnit' }
+        timezone: { type: string, example: Europe/Berlin }
+        role: { type: string, description: 'Open set: user, admin.' }
+        status: { type: string, description: 'Open set: active, pending_deletion.' }
+        deletion: { $ref: '#/components/schemas/DeletionStatus' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+
+    TemperatureUnit:
+      type: string
+      enum: [celsius, fahrenheit]
+      description: A display preference. Temperatures on the wire are always °C.
+
+    DeletionStatus:
+      type: object
+      required: [requested_at, purge_after]
+      properties:
+        requested_at: { $ref: '#/components/schemas/Timestamp' }
+        purge_after: { $ref: '#/components/schemas/Timestamp' }
+
+    Membership:
+      type: object
+      required: [tier, is_vip, sources]
+      properties:
+        tier: { type: string, description: 'Open set: free, vip.' }
+        is_vip: { type: boolean }
+        # Absent for free accounts and for membership without an end.
+        vip_until: { $ref: '#/components/schemas/Timestamp' }
+        sources:
+          type: array
+          description: 'Where the membership comes from (open set): apple_subscription, trial_pass, admin_grant, dev.'
+          items: { type: string }
+
+    DiagnosisQuota:
+      type: object
+      required: [unlimited, limit, used, remaining, period, resets_at]
+      properties:
+        unlimited: { type: boolean, description: True for VIP. `remaining` is then not meaningful. }
+        limit: { type: integer, format: int32, example: 5 }
+        used: { type: integer, format: int32 }
+        remaining: { type: integer, format: int32 }
+        period: { type: string, description: Calendar month in the account's time zone., example: 2026-11 }
+        resets_at: { $ref: '#/components/schemas/Timestamp' }
+
+    Me:
+      type: object
+      required: [user, membership, points_balance, diagnosis_quota]
+      properties:
+        user: { $ref: '#/components/schemas/User' }
+        membership: { $ref: '#/components/schemas/Membership' }
+        points_balance: { type: integer, format: int64 }
+        diagnosis_quota: { $ref: '#/components/schemas/DiagnosisQuota' }
+
+    MeUpdate:
+      type: object
+      properties:
+        nickname: { type: string, pattern: '^[^\x00-\x1F\x7F]*$', maxLength: 30 }
+        language: { type: string, pattern: '^[A-Za-z0-9_-]+$', minLength: 2, maxLength: 16 }
+        temperature_unit: { $ref: '#/components/schemas/TemperatureUnit' }
+        timezone: { type: string, pattern: '^[A-Za-z0-9_+/-]+$', minLength: 1, maxLength: 64 }
+
+    PointsEntry:
+      type: object
+      required: [id, type, amount, balance_after, reason, title, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, description: 'Open set: earn, spend, expire, refund, adjust.' }
+        amount: { type: integer, format: int64, description: Signed. }
+        balance_after: { type: integer, format: int64 }
+        reason: { type: string, description: 'Open set, e.g. first_bind.' }
+        title: { type: string, description: Reason in the request's language. }
+        # When these earned points expire (earn entries only).
+        expires_at: { $ref: '#/components/schemas/Timestamp' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+
+    PointsPage:
+      type: object
+      required: [balance, items]
+      properties:
+        balance: { type: integer, format: int64 }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PointsEntry' }
+        next_cursor: { type: string }
+
+    Band:
+      type: object
+      description: Below `min` or above `max` is critical; `ideal_min` to `ideal_max` is ideal.
+      required: [min, ideal_min, ideal_max, max]
+      properties:
+        min: { type: number, format: double }
+        ideal_min: { type: number, format: double }
+        ideal_max: { type: number, format: double }
+        max: { type: number, format: double }
+
+    Device:
+      type: object
+      required: [id, serial, name, model, online, signal, report_interval_min, firmware_update_available, bound_at, plant_id]
+      properties:
+        id: { type: string, format: uuid }
+        serial: { type: string }
+        name: { type: string, description: The name the owner gave it. }
+        model: { type: string, example: Monitor Pro }
+        ble_name: { type: string, example: plantemoji_3C2A }
+        firmware_version: { type: string, example: 2.1.4 }
+        firmware_update_available: { type: boolean, description: Always false until firmware updates exist. }
+        battery_pct: { type: integer, format: int32 }
+        rssi_dbm: { type: integer, format: int32 }
+        signal: { type: string, description: 'Open set: strong, medium, weak, unknown.' }
+        online: { type: boolean, description: False when no new reading arrived for two hours. }
+        last_seen_at: { $ref: '#/components/schemas/Timestamp' }
+        report_interval_min: { type: integer, format: int32, description: The interval the owner chose. }
+        reported_interval_min: { type: integer, format: int32, description: The interval the device last said it uses. }
+        bound_at: { $ref: '#/components/schemas/Timestamp' }
+        plant_id: { type: string, format: uuid }
+
+    DeviceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Device' }
+
+    DeviceBindRequest:
+      type: object
+      required: [serial]
+      properties:
+        serial: { type: string, pattern: '^[A-Za-z0-9_-]{4,64}$', maxLength: 64 }
+        claim_code: { type: string, pattern: '^[\x20-\x7E]*$', minLength: 4, maxLength: 128, description: Proof of possession read from the device. }
+
+    BindResult:
+      type: object
+      required: [device, plant, already_bound, points_awarded, points_balance]
+      properties:
+        device: { $ref: '#/components/schemas/Device' }
+        plant: { $ref: '#/components/schemas/Plant' }
+        already_bound: { type: boolean }
+        points_awarded: { type: integer, format: int64 }
+        points_balance: { type: integer, format: int64 }
+
+    DeviceUpdate:
+      type: object
+      properties:
+        name: { type: string, pattern: '^[^\x00-\x1F\x7F]*$', minLength: 1, maxLength: 20 }
+        report_interval_min: { type: integer, format: int32, enum: [10, 30, 60] }
+
+    WateringReminder:
+      type: object
+      required: [enabled, time_local]
+      properties:
+        enabled: { type: boolean }
+        time_local: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '09:00' }
+        next_at: { $ref: '#/components/schemas/Timestamp' }
+
+    Plant:
+      type: object
+      required: [id, name, species_key, species_name, watering_reminder, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        location: { type: string }
+        species_key: { type: string, example: monstera }
+        species_name: { type: string, description: In the request's language. }
+        device_id: { type: string, format: uuid }
+        watering_reminder: { $ref: '#/components/schemas/WateringReminder' }
+        last_reading_at: { $ref: '#/components/schemas/Timestamp' }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+
+    PlantList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Plant' }
+
+    PlantUpdate:
+      type: object
+      properties:
+        name: { type: string, pattern: '^[^\x00-\x1F\x7F]*$', minLength: 1, maxLength: 30 }
+        location: { type: string, pattern: '^[^\x00-\x1F\x7F]*$', maxLength: 30 }
+        species_key: { type: string, pattern: '^[a-z0-9_]+$', minLength: 1, maxLength: 40 }
+        watering_reminder_enabled: { type: boolean }
+        watering_reminder_time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', maxLength: 5 }
+
+    Species:
+      type: object
+      required: [key, name, category, temperature_c, humidity_pct, soil_moisture_pct]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        latin_name: { type: string }
+        category: { type: string }
+        temperature_c: { $ref: '#/components/schemas/Band' }
+        humidity_pct: { $ref: '#/components/schemas/Band' }
+        soil_moisture_pct: { $ref: '#/components/schemas/Band' }
+
+    SpeciesList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Species' }
+
+    Reading:
+      type: object
+      required: [measured_at]
+      properties:
+        measured_at: { $ref: '#/components/schemas/Timestamp' }
+        temperature_c: { type: number, format: double }
+        humidity_pct: { type: number, format: double }
+        soil_moisture_pct: { type: number, format: double }
+        light_lux: { type: number, format: double }
+        battery_pct: { type: integer, format: int32 }
+
+    ReadingInput:
+      type: object
+      required: [measured_at]
+      description: |
+        At least one of temperature, humidity and soil moisture must be present. Leave out
+        what was not measured; an explicit `null` is accepted and means the same.
+      properties:
+        measured_at:
+          type: string
+          format: date-time
+          description: When the device took the sample. Stored with whole-second precision.
+        temperature_c: { type: number, format: double, nullable: true }
+        humidity_pct: { type: number, format: double, nullable: true }
+        soil_moisture_pct: { type: number, format: double, nullable: true }
+        light_lux: { type: number, format: double, nullable: true }
+        battery_pct: { type: integer, format: int32, nullable: true }
+
+    DeviceReport:
+      type: object
+      description: What the device says about itself at upload time. `null` means "not known", like leaving the field out.
+      properties:
+        battery_pct:
+          type: integer
+          format: int32
+          nullable: true
+          description: 0 to 100. Any other value (for example a firmware's "unknown" 255) is ignored, not an error.
+        rssi_dbm:
+          type: integer
+          format: int32
+          nullable: true
+          description: -127 to 20. Any other value (for example Bluetooth's "not available" 127) is ignored, not an error.
+        firmware_version: { type: string, pattern: '^[\x20-\x7E]*$', maxLength: 40, nullable: true }
+        report_interval_min:
+          type: integer
+          format: int32
+          nullable: true
+          description: The interval the device is using now, 1 to 1440. Any other value is ignored, not an error.
+
+    ReadingsUpload:
+      type: object
+      required: [readings]
+      properties:
+        readings:
+          type: array
+          maxItems: 500
+          items: { $ref: '#/components/schemas/ReadingInput' }
+        device: { $ref: '#/components/schemas/DeviceReport' }
+
+    RejectedReading:
+      type: object
+      required: [index, reason]
+      properties:
+        index: { type: integer, format: int32, description: Position in the uploaded array. }
+        reason:
+          type: string
+          description: 'Open set: in_future, too_old, before_binding, empty, out_of_range, duplicate_in_batch.'
+
+    DesiredDeviceConfig:
+      type: object
+      required: [report_interval_min]
+      properties:
+        report_interval_min: { type: integer, format: int32 }
+
+    ReadingsUploadResult:
+      type: object
+      required: [accepted, duplicates, rejected, desired, server_time]
+      properties:
+        accepted: { type: integer, format: int32 }
+        duplicates: { type: integer, format: int32, description: Readings the server already had. }
+        rejected:
+          type: array
+          items: { $ref: '#/components/schemas/RejectedReading' }
+        desired: { $ref: '#/components/schemas/DesiredDeviceConfig' }
+        server_time: { $ref: '#/components/schemas/Timestamp' }
+
+    ReadingPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Reading' }
+        next_cursor: { type: string }
+
+    HistoryBucket:
+      type: object
+      required: [start, samples]
+      description: A metric's fields are absent when the bucket has no value for it.
+      properties:
+        start: { $ref: '#/components/schemas/Timestamp' }
+        samples: { type: integer, format: int32 }
+        temperature_avg: { type: number, format: double }
+        temperature_min: { type: number, format: double }
+        temperature_max: { type: number, format: double }
+        humidity_avg: { type: number, format: double }
+        humidity_min: { type: number, format: double }
+        humidity_max: { type: number, format: double }
+        soil_moisture_avg: { type: number, format: double }
+        soil_moisture_min: { type: number, format: double }
+        soil_moisture_max: { type: number, format: double }
+
+    HistoryStats:
+      type: object
+      required: [samples]
+      description: Average and peaks over the whole range.
+      properties:
+        samples: { type: integer, format: int32 }
+        temperature_avg: { type: number, format: double }
+        temperature_min: { type: number, format: double }
+        temperature_max: { type: number, format: double }
+        humidity_avg: { type: number, format: double }
+        humidity_min: { type: number, format: double }
+        humidity_max: { type: number, format: double }
+        soil_moisture_avg: { type: number, format: double }
+        soil_moisture_min: { type: number, format: double }
+        soil_moisture_max: { type: number, format: double }
+
+    History:
+      type: object
+      required: [range, unit, tz, from, to, buckets, stats]
+      properties:
+        range: { type: string }
+        unit: { type: string, description: 'Bucket size: 10min, hour or day.' }
+        tz: { type: string }
+        from: { $ref: '#/components/schemas/Timestamp' }
+        to: { $ref: '#/components/schemas/Timestamp' }
+        buckets:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryBucket' }
+        stats: { $ref: '#/components/schemas/HistoryStats' }
+
+    Mood:
+      type: object
+      required: [code, emoji, state, severity, title]
+      properties:
+        code:
+          type: string
+          description: 'Open set: happy, thirsty, drowned, hot, cold, frozen, dry, stuffy, doze_off, hibernation, peaceful.'
+        emoji: { type: string, description: A Unicode emoji for clients without their own artwork. }
+        state: { type: string, description: 'Open set: ok, no_data, offline.' }
+        severity: { type: string, description: 'Open set: ok, warning, critical, unknown.' }
+        title: { type: string, description: In the request's language. }
+
+    MetricStatus:
+      type: object
+      required: [key, name, unit, level, label, range]
+      properties:
+        key: { type: string, description: 'Open set: temperature, humidity, soil_moisture.' }
+        name: { type: string }
+        unit: { type: string, description: 'Open set: celsius, percent.' }
+        value: { type: number, format: double, description: Latest value; absent when there is none. }
+        level:
+          type: string
+          description: 'Open set: critical_low, low, ideal, high, critical_high, no_data.'
+        label: { type: string, description: In the request's language. }
+        range: { $ref: '#/components/schemas/Band' }
+
+    Home:
+      type: object
+      required: [binding_state, metrics, diagnosis_quota, membership, points_balance, refresh_after_s, server_time]
+      properties:
+        binding_state: { type: string, description: 'Open set: unbound, bound.' }
+        device: { $ref: '#/components/schemas/Device' }
+        plant: { $ref: '#/components/schemas/Plant' }
+        latest_reading: { $ref: '#/components/schemas/Reading' }
+        mood: { $ref: '#/components/schemas/Mood' }
+        metrics:
+          type: array
+          items: { $ref: '#/components/schemas/MetricStatus' }
+        diagnosis_quota: { $ref: '#/components/schemas/DiagnosisQuota' }
+        latest_diagnosis: { $ref: '#/components/schemas/DiagnosisSummary' }
+        membership: { $ref: '#/components/schemas/Membership' }
+        points_balance: { type: integer, format: int64 }
+        refresh_after_s: { type: integer, format: int32 }
+        server_time: { $ref: '#/components/schemas/Timestamp' }
+
+    DiagnosisRequest:
+      type: object
+      required: [plant_id]
+      properties:
+        plant_id: { type: string, format: uuid }
+
+    DiagnosisSummary:
+      type: object
+      required: [id, plant_id, plant_name, created_at, score, verdict, verdict_text, summary]
+      properties:
+        id: { type: string, format: uuid }
+        plant_id: { type: string, format: uuid }
+        plant_name: { type: string }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        score: { type: integer, format: int32 }
+        verdict: { type: string, description: 'Open set: healthy, fair, needs_attention, at_risk.' }
+        verdict_text: { type: string }
+        summary: { type: string }
+
+    DiagnosisPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/DiagnosisSummary' }
+        next_cursor: { type: string }
+
+    DiagnosisDimension:
+      type: object
+      required: [key, name, status, status_text, text]
+      properties:
+        key: { type: string, description: 'Open set: temperature, humidity, soil_moisture, light.' }
+        name: { type: string }
+        status:
+          type: string
+          description: 'Open set: ideal, low, high, critical_low, critical_high, not_measured, no_data.'
+        status_text: { type: string }
+        text: { type: string }
+        score: { type: integer, format: int32 }
+        value: { type: number, format: double, description: Latest value in °C or %. }
+        unit: { type: string }
+
+    CarePlanDay:
+      type: object
+      required: [day, date, tasks]
+      properties:
+        day: { type: integer, format: int32, description: 1 is the day of the report. }
+        date: { type: string, format: date }
+        tasks:
+          type: array
+          items: { type: string }
+
+    ExpertSection:
+      type: object
+      required: [key, title, items]
+      properties:
+        key: { type: string, description: 'Open set: risk, seasonal, fertiliser.' }
+        title: { type: string }
+        items:
+          type: array
+          items: { type: string }
+
+    ExpertDiagnosis:
+      type: object
+      required: [locked, sections]
+      properties:
+        locked: { type: boolean, description: True for non-members; `sections` is then empty. }
+        sections:
+          type: array
+          items: { $ref: '#/components/schemas/ExpertSection' }
+
+    Diagnosis:
+      type: object
+      required:
+        - id
+        - plant_id
+        - plant_name
+        - species_key
+        - species_name
+        - created_at
+        - score
+        - verdict
+        - verdict_text
+        - summary
+        - confidence
+        - dimensions
+        - tips
+        - care_plan
+        - expert
+        - charged
+      properties:
+        id: { type: string, format: uuid }
+        plant_id: { type: string, format: uuid }
+        plant_name: { type: string }
+        species_key: { type: string }
+        species_name: { type: string }
+        created_at: { $ref: '#/components/schemas/Timestamp' }
+        score: { type: integer, format: int32, minimum: 0, maximum: 100 }
+        verdict: { type: string, description: 'Open set: healthy, fair, needs_attention, at_risk.' }
+        verdict_text: { type: string }
+        summary: { type: string }
+        confidence: { type: string, description: 'Open set: normal, low.' }
+        confidence_note: { type: string, description: Present when confidence is low. }
+        dimensions:
+          type: array
+          items: { $ref: '#/components/schemas/DiagnosisDimension' }
+        tips:
+          type: array
+          items: { type: string }
+        care_plan:
+          type: array
+          items: { $ref: '#/components/schemas/CarePlanDay' }
+        expert: { $ref: '#/components/schemas/ExpertDiagnosis' }
+        charged: { type: boolean, description: Whether this report used the free allowance. }

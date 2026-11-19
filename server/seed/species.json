@@ -1,0 +1,33 @@
+{
+  "_note": "Placeholder thresholds by plant category. The real table is owed by product (PRD section 8, item 4). Each band is [min, ideal_min, ideal_max, max]: below min or above max is critical, inside the ideal range is good. Temperature in degrees Celsius, humidity and soil moisture in percent. Names are in seed/i18n/srv.json under srv.species.<key>.",
+  "source": "placeholder_v0",
+  "categories": {
+    "generic":   { "temperature": [10, 18, 28, 35], "humidity": [25, 40, 70, 90], "soil_moisture": [15, 30, 60, 85] },
+    "succulent": { "temperature": [5, 18, 32, 40],  "humidity": [10, 20, 50, 75], "soil_moisture": [3, 10, 35, 60] },
+    "tropical":  { "temperature": [12, 20, 30, 35], "humidity": [35, 50, 80, 95], "soil_moisture": [20, 35, 65, 85] },
+    "fern":      { "temperature": [10, 16, 26, 32], "humidity": [40, 55, 85, 97], "soil_moisture": [30, 45, 75, 90] },
+    "flowering": { "temperature": [12, 18, 27, 33], "humidity": [35, 45, 75, 92], "soil_moisture": [25, 40, 65, 85] },
+    "orchid":    { "temperature": [13, 18, 29, 34], "humidity": [40, 50, 80, 95], "soil_moisture": [15, 25, 55, 75] },
+    "herb":      { "temperature": [5, 15, 27, 35],  "humidity": [30, 40, 70, 90], "soil_moisture": [25, 40, 70, 88] }
+  },
+  "species": [
+    { "key": "generic",         "category": "generic" },
+    { "key": "cactus",          "category": "succulent", "latin_name": "Cactaceae" },
+    { "key": "aloe_vera",       "category": "succulent", "latin_name": "Aloe vera" },
+    { "key": "jade_plant",      "category": "succulent", "latin_name": "Crassula ovata" },
+    { "key": "snake_plant",     "category": "succulent", "latin_name": "Dracaena trifasciata" },
+    { "key": "zz_plant",        "category": "succulent", "latin_name": "Zamioculcas zamiifolia" },
+    { "key": "monstera",        "category": "tropical",  "latin_name": "Monstera deliciosa" },
+    { "key": "pothos",          "category": "tropical",  "latin_name": "Epipremnum aureum" },
+    { "key": "philodendron",    "category": "tropical",  "latin_name": "Philodendron" },
+    { "key": "rubber_plant",    "category": "tropical",  "latin_name": "Ficus elastica" },
+    { "key": "fiddle_leaf_fig", "category": "tropical",  "latin_name": "Ficus lyrata" },
+    { "key": "spider_plant",    "category": "tropical",  "latin_name": "Chlorophytum comosum" },
+    { "key": "peace_lily",      "category": "flowering", "latin_name": "Spathiphyllum" },
+    { "key": "african_violet",  "category": "flowering", "latin_name": "Saintpaulia" },
+    { "key": "orchid",          "category": "orchid",    "latin_name": "Phalaenopsis" },
+    { "key": "boston_fern",     "category": "fern",      "latin_name": "Nephrolepis exaltata" },
+    { "key": "basil",           "category": "herb",      "latin_name": "Ocimum basilicum" },
+    { "key": "mint",            "category": "herb",      "latin_name": "Mentha" }
+  ]
+}

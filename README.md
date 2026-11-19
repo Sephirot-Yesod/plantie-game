@@ -1,0 +1,85 @@
+# plantie-game — plantemoji backend and simulator
+
+Backend for the plantemoji plant monitor's iOS companion app (PRD v1.0, 2026-11-19), written
+in Go, with a web simulator for testing without hardware or an iPhone.
+
+This first pass covers the **core loop**: accounts, device binding, readings and history,
+the emoji status, diagnosis with the monthly free allowance, translations from the backend.
+Shop, subscriptions, push and the admin console come in later milestones.
+
+| Read this | For |
+|---|---|
+| [`doc/API.md`](doc/API.md) | Calling the API (iOS team): conventions, flows, error codes |
+| [`server/api/openapi.yaml`](server/api/openapi.yaml) | The contract (generate the Swift client from it) |
+| [`doc/PROTOCOL.device.md`](doc/PROTOCOL.device.md) | What the monitor and its firmware must do |
+| [`doc/ARCHITECTURE.md`](doc/ARCHITECTURE.md) | How the server is built and why |
+
+## Quick start
+
+Needs Go (1.21 or newer fetches the 1.27 toolchain named in `server/go.mod` by itself),
+Docker, `psql`, and Node 20.9 or newer for the simulator.
+
+```bash
+cp .env.example .env     # local settings; works as-is with the compose file
+make up                  # Postgres :5464, Mailpit :8425, MinIO :9400
+make migrate seed        # schema, translations, plant types
+make run                 # API with developer tools on http://localhost:8400
+
+make web-install         # once
+make web                 # simulator on http://localhost:3400
+```
+
+Then open http://localhost:3400: create a virtual device in the Device Lab, bind it in the
+phone frame (the sign-in code is shown under Dev Tools, and in Mailpit at
+http://localhost:8425), move the sliders, send readings, generate a diagnosis. The Guide
+panel lists the four acceptance walks step by step;
+[`doc/walkthrough/core-loop.gif`](doc/walkthrough/core-loop.gif) shows them being walked.
+
+The API server and the simulator listen on this computer only (`127.0.0.1`), because the
+local server runs with developer tools that can read sign-in codes and move the clock.
+
+The ports are chosen so this stack runs next to plantie's own (5432, 8000, 9000, 3003 …).
+
+## Everyday commands
+
+| Command | What it does |
+|---|---|
+| `make run` | Server with developer tools (`-tags devtools`) |
+| `make test` | Unit tests only (no database) |
+| `make test-int` | All tests against the local Postgres (a fresh database per test) |
+| `make e2e` | The PRD's acceptance journeys against a freshly built server and database |
+| `make qa` | The full gate: format, generated code, build, vet, staticcheck, race tests, govulncheck |
+| `make gen` | Regenerate Go and TypeScript from `openapi.yaml` and `queries/*.sql` |
+| `make db-reset` | Drop, recreate, migrate and seed the local database |
+| `make sweep NAME=purge_plants` | Run one background sweep now |
+| `make i18n-export` | Re-extract the UI strings from the saved prototype page |
+| `make web-check` | Type-check and build the simulator |
+
+## Changing things
+
+- **An endpoint:** edit `server/api/openapi.yaml`, run `make gen`, implement the generated
+  method in the domain's `handler.go`. The compiler lists what is missing. Requests are
+  validated against the contract automatically, and tests validate every response.
+- **A query:** add it to `server/queries/*.sql`, run `make gen`. Pass time as `@now`; SQL
+  never reads the database clock (a test checks).
+- **The schema:** add `server/migrations/NNNNN_name.sql` (goose format, zero-padded). The
+  server refuses to start until `make migrate` has run.
+- **Text:** UI strings from the prototype are in `server/seed/i18n/<locale>.json`
+  (generated). Hand-written strings go in `app.json` (client) or `srv.json` (server), one
+  key with all five languages. `make seed` loads them; tests require every language.
+- **A table with a `user_id` column:** register how it is erased in
+  `server/internal/server/purge.go`, or the purge-coverage test fails.
+
+## Developer tools
+
+`make run` builds with `-tags devtools`; with `DEV_TOOLS_ENABLED=true` (the `.env.example`
+default) the server exposes `/dev/v1/*`: read sign-in codes, create virtual monitors, move
+the clock forward, grant membership, run sweeps. A release build (`infra/Dockerfile.server`)
+does not contain this code, and the configuration refuses to start in production with it
+enabled. See `doc/API.md`, section 7.
+
+## Deployment (later milestone)
+
+`infra/Dockerfile.server` builds a static image. Roll-out order: `server migrate up` as a
+job, `server seed`, then the new `server serve` instances. The server refuses to start
+against a database that still needs migrating.

@@ -1,0 +1,24 @@
+# plantemoji backend. Build context: the repository root.
+#
+#   docker build -f infra/Dockerfile.server -t plantie-game-server .
+#
+# The image holds one static binary. It contains NO developer tools: those exist only in
+# binaries built with `-tags devtools` (see `make run`), which this file never does.
+#
+#   server migrate up    run as a job before rolling out a new version
+#   server seed          run after migrating (translations, plant types; safe to repeat)
+#   server serve         the default command
+FROM golang:1.27.4-bookworm AS build
+WORKDIR /src/server
+COPY server/go.mod server/go.sum ./
+RUN go mod download
+COPY server/ ./
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server ./cmd/server
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/server /server
+# Cloud Run and similar platforms set PORT; otherwise HTTP_ADDR (default :8400) applies.
+EXPOSE 8400
+ENTRYPOINT ["/server"]
+CMD ["serve"]
