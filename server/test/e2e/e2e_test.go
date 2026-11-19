@@ -196,14 +196,50 @@ func sweep(t *testing.T, name string) string {
 	return dev(t, http.MethodPost, "/sweeps/"+name+"/run", nil)["summary"].(string)
 }
 
-type virtualDevice struct {
-	serial, claimCode, ingestKey string
+// monitor is the hardware as far as the server can tell: an id, and the messages the unit
+// publishes through AWS IoT (the device protocol of the older plantie system, see
+// doc/PROTOCOL.device.md). The developer endpoint /dev/v1/iot/publish stands in for AWS IoT,
+// its rule and the queue; behind it runs the code that reads the real queue.
+type monitor struct {
+	serial string
+	seq    int
 }
 
-func newDevice(t *testing.T) virtualDevice {
+// newMonitor is a unit fresh from the factory: it has an id and has never been switched on.
+func newMonitor() *monitor {
+	return &monitor{serial: fmt.Sprintf("Plantiemoji-%06d", time.Now().UnixNano()%900000+100000), seq: 1}
+}
+
+func (m *monitor) publish(t *testing.T, payload map[string]any) map[string]any {
 	t.Helper()
-	item := dev(t, http.MethodPost, "/devices", map[string]any{})["items"].([]any)[0].(map[string]any)
-	return virtualDevice{serial: item["serial"].(string), claimCode: item["claim_code"].(string), ingestKey: item["ingest_key"].(string)}
+	payload["id"] = m.serial
+	out := dev(t, http.MethodPost, "/iot/publish", payload)
+	if out["result"] == "invalid" {
+		t.Fatalf("the server refused a device message: %v", out["reason"])
+	}
+	return out
+}
+
+// powerOn is the message a unit sends when it has joined Wi-Fi.
+func (m *monitor) powerOn(t *testing.T) {
+	t.Helper()
+	m.publish(t, map[string]any{"type": "state_sync", "ts": serverNow(t).Unix(), "boot_id": "e2e", "communication_mode": "NORMAL_5M",
+		"power_mode": "active", "reason": "startup"})
+}
+
+// report sends one sample taken at the given moment.
+func (m *monitor) report(t *testing.T, at time.Time, temp, hum, soil float64) map[string]any {
+	t.Helper()
+	m.seq++
+	return m.publish(t, m.packet(at, temp, hum, soil))
+}
+
+func (m *monitor) packet(at time.Time, temp, hum, soil float64) map[string]any {
+	return map[string]any{"type": "telemetry_batch", "ts": at.Unix(), "boot_id": "e2e", "packet_id": fmt.Sprintf("e2e-%d", m.seq), "packet_seq": m.seq,
+		"communication_mode": "NORMAL_5M", "power_mode": "active", "battery": 86, "hardware_version": "T5-1.2", "software_version": "2.1.4",
+		"records": []any{map[string]any{"sample_seq": m.seq, "sampled_at": at.Unix(),
+			"params":  map[string]any{"temperature": temp, "humidity": hum, "light": 1200.5, "soil": map[string]any{"humidity": soil}},
+			"quality": map[string]any{"temperature": "ok", "humidity": "ok", "light": "ok", "soil": "ok"}}}}
 }
 
 // ---- flows shared by the tests -----------------------------------------------------------
@@ -232,23 +268,17 @@ func (c *client) signIn(email string) apigen.Session {
 
 func freshEmail() string { return "e2e-" + uuid.NewString()[:13] + "@example.test" }
 
-func (c *client) bind(d virtualDevice) apigen.BindResult {
+// tryBind binds a monitor the way the app does: by its id, which the app learned while
+// setting the unit up over Bluetooth.
+func (c *client) tryBind(m *monitor) *response {
+	c.t.Helper()
+	return c.call(http.MethodPost, "/devices", map[string]any{"serial": m.serial})
+}
+
+func (c *client) bind(m *monitor) apigen.BindResult {
 	c.t.Helper()
 	var res apigen.BindResult
-	c.call(http.MethodPost, "/devices", map[string]any{"serial": d.serial, "claim_code": d.claimCode}).ok(200).into(&res)
-	return res
-}
-
-func reading(at time.Time, temp, hum, soil float64) map[string]any {
-	return map[string]any{"measured_at": at.Format(time.RFC3339), "temperature_c": temp, "humidity_pct": hum, "soil_moisture_pct": soil}
-}
-
-func (c *client) upload(deviceID uuid.UUID, readings ...map[string]any) apigen.ReadingsUploadResult {
-	c.t.Helper()
-	var res apigen.ReadingsUploadResult
-	c.call(http.MethodPost, "/devices/"+deviceID.String()+"/readings", map[string]any{
-		"readings": readings, "device": map[string]any{"battery_pct": 86, "rssi_dbm": -58, "firmware_version": "2.1.4"},
-	}).ok(200).into(&res)
+	c.tryBind(m).ok(200).into(&res)
 	return res
 }
 
@@ -264,15 +294,16 @@ func (c *client) diagnose(plantID uuid.UUID) *response {
 	return c.call(http.MethodPost, "/diagnoses", map[string]any{"plant_id": plantID}, "Idempotency-Key", uuid.NewString())
 }
 
-// owner is a signed-in account with a bound device that has just reported.
-func owner(t *testing.T) (*client, apigen.BindResult, virtualDevice) {
+// owner is a signed-in account with a bound monitor that has just reported.
+func owner(t *testing.T) (*client, apigen.BindResult, *monitor) {
 	t.Helper()
 	c := newClient(t)
 	c.signIn(freshEmail())
-	d := newDevice(t)
-	b := c.bind(d)
-	c.upload(b.Device.Id, reading(serverNow(t), 23, 55, 45))
-	return c, b, d
+	m := newMonitor()
+	m.powerOn(t)
+	b := c.bind(m)
+	m.report(t, serverNow(t), 23, 55, 45)
+	return c, b, m
 }
 
 // ---- PRD section 9 -----------------------------------------------------------------------
@@ -303,21 +334,26 @@ func TestFreshInstallToHome(t *testing.T) {
 		t.Fatalf("home before binding: %s", h.BindingState)
 	}
 
-	// The monitor is found over Bluetooth (here: created by the Device Lab) and bound.
-	d := newDevice(t)
-	c.call(http.MethodPost, "/devices", map[string]any{"serial": d.serial, "claim_code": "not-the-code"}).fails(403, "bind_proof_invalid")
-	b := c.bind(d)
-	if b.PointsAwarded != 100 || b.PointsBalance != 100 || b.AlreadyBound {
+	// A monitor that has never been switched on cannot be bound: its id is all there is to
+	// know about it, and ids can be guessed.
+	m := newMonitor()
+	c.tryBind(m).fails(403, "bind_proof_invalid")
+
+	// The user sets it up; it joins Wi-Fi and reports to the cloud. Now the app binds it.
+	m.powerOn(t)
+	b := c.bind(m)
+	if b.PointsAwarded != 100 || b.PointsBalance != 100 || b.AlreadyBound || b.Device.Serial != m.serial {
 		t.Fatalf("bind = %+v", b)
 	}
-	if again := c.bind(d); !again.AlreadyBound || again.PointsAwarded != 0 {
+	if again := c.bind(m); !again.AlreadyBound || again.PointsAwarded != 0 {
 		t.Errorf("second bind = %+v", again)
 	}
 
-	// The first sync shows up on the home screen with a status.
+	// Its first sample shows up on the home screen with a status.
 	now := serverNow(t)
-	if res := c.upload(b.Device.Id, reading(now, 24.1, 45, 38)); res.Accepted != 1 {
-		t.Fatalf("upload = %+v", res)
+	first := m.packet(now, 24.1, 60, 38)
+	if out := m.publish(t, first); out["result"] != "stored" || out["accepted"] != float64(1) {
+		t.Fatalf("first sample = %v", out)
 	}
 	h := c.home()
 	if h.BindingState != "bound" || h.LatestReading == nil || *h.LatestReading.TemperatureC != 24.1 ||
@@ -328,18 +364,27 @@ func TestFreshInstallToHome(t *testing.T) {
 		t.Errorf("allowance = %+v", h.DiagnosisQuota)
 	}
 
-	// The same reading arriving again, this time from the device itself, is a duplicate.
-	var direct apigen.ReadingsUploadResult
-	newClient(t).call(http.MethodPost, "/ingest/devices/"+d.serial+"/readings",
-		map[string]any{"readings": []any{reading(now, 24.1, 45, 38)}}, "X-Device-Key", d.ingestKey).ok(200).into(&direct)
-	if direct.Accepted != 0 || direct.Duplicates != 1 {
-		t.Errorf("direct upload of the same sample = %+v", direct)
+	if h.Device.BatteryPct == nil || *h.Device.BatteryPct != 86 || h.Device.FirmwareVersion == nil || *h.Device.FirmwareVersion != "2.1.4" ||
+		h.Device.ReportedIntervalMin == nil || *h.Device.ReportedIntervalMin != 5 {
+		t.Errorf("what the monitor said about itself = %+v", h.Device)
+	}
+
+	// The queue delivers a message at least once: the same packet again stores nothing new.
+	if out := m.publish(t, first); out["result"] != "nothing" || out["duplicates"] != float64(1) {
+		t.Errorf("the same packet again = %v", out)
+	}
+	// A message that claims to come from another unit is refused.
+	forged := dev(t, http.MethodPost, "/iot/queue", map[string]any{"id": m.serial, "type": "telemetry", "ts": now.Unix(),
+		"params": map[string]any{"temperature": 99}, "topic_device_id": m.serial, "mqtt_client_id": "Plantiemoji-000001",
+		"mqtt_topic": "plantie-e2e/data/" + m.serial})
+	if forged["result"] != "invalid" {
+		t.Errorf("a forged message = %v", forged)
 	}
 
 	// A device belongs to one account at a time.
 	other := newClient(t)
 	other.signIn(freshEmail())
-	other.call(http.MethodPost, "/devices", map[string]any{"serial": d.serial, "claim_code": d.claimCode}).fails(409, "device_bound_elsewhere")
+	other.tryBind(m).fails(409, "device_bound_elsewhere")
 
 	// History and device management are reachable from home.
 	var hist apigen.History
@@ -467,7 +512,7 @@ func TestFiveLanguagesWithEnglishFallback(t *testing.T) {
 
 // Acceptance 7 (data part): after unbinding a device or deleting an account, the data is gone.
 func TestUnbindAndDeleteAccountClearData(t *testing.T) {
-	c, b, d := owner(t)
+	c, b, m := owner(t)
 	plant := "/plants/" + b.Plant.Id.String()
 	c.diagnose(b.Plant.Id).ok(200)
 
@@ -489,7 +534,11 @@ func TestUnbindAndDeleteAccountClearData(t *testing.T) {
 	if got := sweep(t, "purge_plants"); got == "plants=0" {
 		t.Errorf("purge_plants removed nothing: %s", got)
 	}
-	again := c.bind(d)
+	// (A monitor that has been silent that long must first report in again: only a unit
+	// that is switched on and connected can be bound.)
+	c.tryBind(m).fails(409, "device_not_seen")
+	m.powerOn(t)
+	again := c.bind(m)
 	if again.Plant.Id == b.Plant.Id || again.PointsAwarded != 0 {
 		t.Errorf("after the purge: same plant %v, points %d", again.Plant.Id == b.Plant.Id, again.PointsAwarded)
 	}
@@ -507,7 +556,7 @@ func TestUnbindAndDeleteAccountClearData(t *testing.T) {
 	stale.call(http.MethodGet, "/home", nil).fails(401, "session_revoked")
 	next := newClient(t)
 	next.signIn(freshEmail())
-	if res := next.bind(d); res.PointsAwarded != 0 { // the monitor has already earned its bonus
+	if res := next.bind(m); res.PointsAwarded != 0 { // the monitor has already earned its bonus
 		t.Errorf("next owner got %d points for a used monitor", res.PointsAwarded)
 	}
 

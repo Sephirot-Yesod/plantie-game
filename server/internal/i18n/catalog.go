@@ -212,6 +212,22 @@ func (c *Catalog) Lookup(locale, key string, params map[string]any) (string, boo
 	return "", false
 }
 
+// WithPrefix returns the texts of a language whose key starts with prefix, by key (texts
+// that exist only in the default language are included). Used to search names that are
+// stored as translations, such as plant types.
+func (c *Catalog) WithPrefix(locale, prefix string) map[string]string {
+	snap := c.current()
+	out := map[string]string{}
+	for _, code := range []string{snap.defaultCode, locale} { // the language's own text wins
+		for key, text := range snap.messages[code] {
+			if strings.HasPrefix(key, prefix) {
+				out[key] = text
+			}
+		}
+	}
+	return out
+}
+
 // Text is Lookup for callers that need a string in any case: an unknown key yields the
 // key itself, which is visible enough to be noticed and reported.
 func (c *Catalog) Text(locale, key string, params map[string]any) string {

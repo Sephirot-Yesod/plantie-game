@@ -11,7 +11,7 @@ Shop, subscriptions, push and the admin console come in later milestones.
 |---|---|
 | [`doc/API.md`](doc/API.md) | Calling the API (iOS team): conventions, flows, error codes |
 | [`server/api/openapi.yaml`](server/api/openapi.yaml) | The contract (generate the Swift client from it) |
-| [`doc/PROTOCOL.device.md`](doc/PROTOCOL.device.md) | What the monitor and its firmware must do |
+| [`doc/PROTOCOL.device.md`](doc/PROTOCOL.device.md) | How the monitor talks to the backend (the hardware and protocol of the plantie system) |
 | [`doc/ARCHITECTURE.md`](doc/ARCHITECTURE.md) | How the server is built and why |
 
 ## Quick start
@@ -53,6 +53,7 @@ The ports are chosen so this stack runs next to plantie's own (5432, 8000, 9000,
 | `make db-reset` | Drop, recreate, migrate and seed the local database |
 | `make sweep NAME=purge_plants` | Run one background sweep now |
 | `make i18n-export` | Re-extract the UI strings from the saved prototype page |
+| `make species-import` | Rebuild the plant types from the plantie repository (`PLANTIE=../plantie`) |
 | `make web-check` | Type-check and build the simulator |
 
 ## Changing things
@@ -69,6 +70,18 @@ The ports are chosen so this stack runs next to plantie's own (5432, 8000, 9000,
   key with all five languages. `make seed` loads them; tests require every language.
 - **A table with a `user_id` column:** register how it is erased in
   `server/internal/server/purge.go`, or the purge-coverage test fails.
+- **Plant types:** `server/seed/species.json` is generated from plantie's catalogue. Change
+  the importer (`server/cmd/speciesimport`) or the data in plantie, run
+  `make species-import`, then `make seed`. Translated names go in `srv.json` as
+  `srv.species.<key>`.
+
+## The monitor
+
+The hardware is the one the plantie system uses: it reports through AWS IoT (the server
+reads the queue an IoT rule fills, `AWS_IOT_*` settings in `.env.example`) and is bound by
+its id. Locally nothing of AWS is needed: the Device Lab sends the same messages through a
+developer endpoint that stands in for AWS IoT and the queue. See `doc/PROTOCOL.device.md`,
+including what is not built yet (the server does not drive the monitor's screen).
 
 ## Developer tools
 

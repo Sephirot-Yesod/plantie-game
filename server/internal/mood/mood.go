@@ -175,6 +175,7 @@ func metrics(latest *Reading, bands assess.Bands) []Metric {
 	if latest == nil {
 		return out
 	}
+	bands = bands.At(latest.Temperature) // air humidity is judged for the temperature of the moment
 	values := []*float64{latest.Temperature, latest.Humidity, latest.SoilMoisture}
 	for i := range out {
 		if values[i] != nil {

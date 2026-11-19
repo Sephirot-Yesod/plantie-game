@@ -2,10 +2,15 @@
 // (PRD FR-1, FR-5).
 //
 // The binding lives on the server and is the only authority: a device belongs to at most
-// one account at a time (a partial unique index enforces it), and binding requires proof of
-// possession. In the older plantie backend a device could be claimed by anyone who knew its
-// id; here an unknown serial and a wrong claim code give the same answer, and "bound to
-// someone else" is revealed only after the proof passed.
+// one account at a time (a partial unique index enforces it).
+//
+// The monitors are the hardware of the older plantie system. They carry no secret an app
+// could read while pairing, so a device is bound by its id, first come first served, as
+// plantie does it (DEVICE_BIND_PROOF=none). Because the ids are sequential, two things keep
+// that from being an open door: only a device that has reported to the cloud recently can
+// be bound (a unit in a warehouse cannot be taken), and attempts are limited per account
+// and per device. Hardware that does carry a pairing secret can use claim_code instead, in
+// which case an unknown serial and a wrong code give the same answer.
 package device
 
 import (
@@ -44,12 +49,14 @@ const (
 	CodeBoundElsewhere   = "device_bound_elsewhere"
 	CodeLimitReached     = "device_limit_reached"
 	CodeNotBound         = "device_not_bound"
+	CodeNotSeen          = "device_not_seen"
 )
 
 // NameMaxLength is the PRD's limit for a device name, in Unicode code points.
 const NameMaxLength = 20
 
-// Guessing a claim code is limited per account and per device.
+// Guessing (a claim code, or with binding by id the id itself) is limited per account and
+// per device.
 var (
 	limitBindPerUser   = ratelimit.Rule{Max: 20, Window: time.Hour}
 	limitBindPerSerial = ratelimit.Rule{Max: 10, Window: time.Hour}
@@ -138,6 +145,14 @@ func (s *Service) Bind(ctx context.Context, user *httpx.Principal, serial, claim
 			return httpx.Err(http.StatusConflict, CodeBoundElsewhere)
 		case !pg.NoRows(err):
 			return err
+		}
+
+		// Bound by id alone: the monitor must have reported in lately, which only a unit that
+		// is switched on and connected does.
+		if s.Cfg.DeviceBindProof == config.BindProofNone && s.Cfg.DeviceBindSeenWithin > 0 {
+			if dev.LastContactAt == nil || now.Sub(*dev.LastContactAt) > s.Cfg.DeviceBindSeenWithin {
+				return httpx.Err(http.StatusConflict, CodeNotSeen)
+			}
 		}
 
 		owned, err := q.CountActiveBindingsForUser(ctx, user.UserID)
@@ -404,4 +419,21 @@ func (s *Service) Register(ctx context.Context, model string, virtual bool) (*Re
 		return nil, err
 	}
 	return &Registered{Device: dev, ClaimCode: claim, IngestKey: key}, nil
+}
+
+// DefaultModel names a monitor that registered itself and did not say what it is.
+const DefaultModel = "plantemoji monitor"
+
+// Contact records that a device reported in through the cloud, registering it if this is
+// the first time. model is the hardware version the device reported, if it did.
+func (s *Service) Contact(ctx context.Context, serial, model string) (db.Device, error) {
+	params := db.TouchDeviceContactParams{ID: uuid.Must(uuid.NewV7()), Serial: serial, Model: DefaultModel, Now: s.Clock.Now()}
+	if model != "" {
+		params.Model, params.ReportedModel = model, &model
+	}
+	dev, err := s.DB.Q().TouchDeviceContact(ctx, params)
+	if err != nil {
+		return db.Device{}, fmt.Errorf("record contact of device %s: %w", serial, err)
+	}
+	return dev, nil
 }

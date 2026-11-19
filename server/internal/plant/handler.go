@@ -2,13 +2,13 @@ package plant
 
 import (
 	"context"
-	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/db"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/pg"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/quota"
 )
 
@@ -68,39 +68,52 @@ func (h *Handler) UpdatePlant(ctx context.Context, req apigen.UpdatePlantRequest
 	return apigen.UpdatePlant200JSONResponse(h.toAPI(ctx, p)), nil
 }
 
+// speciesCursor is where a page of plant types starts. The list does not change between
+// requests (it is seed data), so a plain position is a stable cursor.
+type speciesCursor struct {
+	Offset int32 `json:"o"`
+}
+
 // ListSpecies implements GET /species.
 func (h *Handler) ListSpecies(ctx context.Context, req apigen.ListSpeciesRequestObject) (apigen.ListSpeciesResponseObject, error) {
-	rows, err := h.Svc.DB.Q().ListSpecies(ctx)
+	var from speciesCursor
+	if req.Params.Cursor != nil {
+		if err := httpx.DecodeCursor(*req.Params.Cursor, &from); err != nil {
+			return nil, err
+		}
+		if from.Offset < 0 || from.Offset > 100_000 {
+			return nil, httpx.Invalid(httpx.Field{In: "query", Field: "cursor", Message: "is not a cursor returned by this API"})
+		}
+	}
+	limit := httpx.PageLimit(req.Params.Limit, speciesPageDefault, 100)
+	text := ""
+	if req.Params.Q != nil {
+		text = *req.Params.Q
+	}
+	locale := httpx.Locale(ctx)
+	rows, more, err := h.Svc.SearchSpecies(ctx, locale, text, from.Offset, limit)
+	if err != nil {
+		return nil, err
+	}
+	out := apigen.ListSpecies200JSONResponse{Items: make([]apigen.Species, 0, len(rows))}
+	for _, row := range rows {
+		out.Items = append(out.Items, h.Svc.SpeciesToAPI(row, locale))
+	}
+	if more {
+		next := httpx.EncodeCursor(speciesCursor{Offset: from.Offset + int32(len(rows))})
+		out.NextCursor = &next
+	}
+	return out, nil
+}
+
+// GetSpecies implements GET /species/{species_key}.
+func (h *Handler) GetSpecies(ctx context.Context, req apigen.GetSpeciesRequestObject) (apigen.GetSpeciesResponseObject, error) {
+	row, err := h.Svc.DB.Q().GetSpecies(ctx, req.SpeciesKey)
+	if pg.NoRows(err) || (err == nil && !row.Enabled) {
+		return nil, httpx.NotFound()
+	}
 	if err != nil {
 		return nil, httpx.Internal(err)
 	}
-	locale := httpx.Locale(ctx)
-	needle := ""
-	if req.Params.Q != nil {
-		needle = strings.ToLower(strings.TrimSpace(*req.Params.Q))
-	}
-	items := make([]apigen.Species, 0, len(rows))
-	for _, row := range rows {
-		name := h.Svc.SpeciesName(locale, row.Key)
-		if needle != "" {
-			latin := ""
-			if row.LatinName != nil {
-				latin = strings.ToLower(*row.LatinName)
-			}
-			if !strings.Contains(strings.ToLower(name), needle) && !strings.Contains(latin, needle) {
-				continue
-			}
-		}
-		bands := Bands(row)
-		items = append(items, apigen.Species{
-			Key:             row.Key,
-			Name:            name,
-			LatinName:       row.LatinName,
-			Category:        row.Category,
-			TemperatureC:    BandToAPI(bands.Temperature),
-			HumidityPct:     BandToAPI(bands.Humidity),
-			SoilMoisturePct: BandToAPI(bands.SoilMoisture),
-		})
-	}
-	return apigen.ListSpecies200JSONResponse{Items: items}, nil
+	return apigen.GetSpecies200JSONResponse(h.Svc.SpeciesToAPI(row, httpx.Locale(ctx))), nil
 }

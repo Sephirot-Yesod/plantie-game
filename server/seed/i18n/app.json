@@ -440,6 +440,34 @@
     "es": "Rangos ideales",
     "zh": "理想范围"
   },
+  "app_species_search": {
+    "en": "Search by name, e.g. Monstera",
+    "de": "Nach Namen suchen, z. B. Monstera",
+    "fr": "Rechercher par nom, p. ex. Monstera",
+    "es": "Buscar por nombre, p. ej. Monstera",
+    "zh": "按名称搜索，例如 龟背竹"
+  },
+  "app_species_none": {
+    "en": "No plant type matches. Try the Latin name, or choose “Other / not sure”.",
+    "de": "Kein Pflanzentyp gefunden. Versuche den lateinischen Namen oder wähle „Andere / nicht sicher“.",
+    "fr": "Aucun type de plante trouvé. Essayez le nom latin ou choisissez « Autre / je ne sais pas ».",
+    "es": "Ningún tipo de planta coincide. Prueba con el nombre latino o elige «Otra / no estoy seguro».",
+    "zh": "没有匹配的植物类型。请尝试拉丁学名，或选择“其他 / 不确定”。"
+  },
+  "app_species_genus": {
+    "en": "whole genus",
+    "de": "ganze Gattung",
+    "fr": "genre entier",
+    "es": "género completo",
+    "zh": "整个属"
+  },
+  "app_species_estimate": {
+    "en": "Estimated ranges at the type's ideal temperature",
+    "de": "Geschätzte Bereiche bei der idealen Temperatur des Typs",
+    "fr": "Plages estimées à la température idéale du type",
+    "es": "Rangos estimados a la temperatura ideal del tipo",
+    "zh": "该类型在理想温度下的估计范围"
+  },
   "app_history_l": {
     "en": "Data History",
     "de": "Datenverlauf",

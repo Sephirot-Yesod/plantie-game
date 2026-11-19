@@ -575,19 +575,48 @@ paths:
       tags: [plants]
       operationId: listSpecies
       summary: Plant types to choose from, with their ideal ranges
+      description: |
+        About 1,100 plant types (species and whole genera), so the picker is a search box:
+        send what the user typed as `q` and show the page that comes back. Without `q` the
+        list starts with the generic type ("other / not sure") and continues by Latin name.
+        Default page size 30.
       security: [{ bearerAuth: [] }]
       parameters:
         - name: q
           in: query
           required: false
-          description: Filter by name (in the request's language) or Latin name.
+          description: |
+            Text to look for in the Latin name, the English common name and, where one
+            exists, the name in the request's language. Names that start with the text come
+            first.
           schema: { type: string, pattern: '^[^\x00-\x1F\x7F]*$', maxLength: 60 }
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
       responses:
         '200':
           description: Plant types
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SpeciesList' }
+              schema: { $ref: '#/components/schemas/SpeciesPage' }
+        default: { $ref: '#/components/responses/Error' }
+
+  /species/{species_key}:
+    get:
+      tags: [plants]
+      operationId: getSpecies
+      summary: One plant type
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: species_key
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-z0-9_]+$', maxLength: 40 }
+      responses:
+        '200':
+          description: The plant type
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Species' }
         default: { $ref: '#/components/responses/Error' }
 
   /diagnosis-quota:
@@ -1145,23 +1174,51 @@ components:
 
     Species:
       type: object
-      required: [key, name, category, temperature_c, humidity_pct, soil_moisture_pct]
+      description: |
+        A plant type and the conditions it likes. The numbers are estimates (they come from
+        the plantie plant catalogue), not measurements.
+
+        `humidity_pct` is the air humidity the type likes at the middle of its ideal
+        temperature range. How dry air is for a plant depends on temperature, so the range
+        shown with a live reading (`Home.metrics`) is worked out for the temperature of that
+        reading and can differ from this one.
+      required: [key, name, rank, water_needs, temperature_c, humidity_pct, soil_moisture_pct]
       properties:
-        key: { type: string }
-        name: { type: string }
-        latin_name: { type: string }
-        category: { type: string }
+        key:
+          type: string
+          description: Stable id. What `PATCH /plants/{plant_id}` takes as `species_key`.
+          example: monstera_deliciosa
+        name:
+          type: string
+          description: |
+            What to show: the name in the request's language where a translation exists,
+            otherwise the English common name, otherwise the Latin name.
+        latin_name: { type: string, example: Monstera deliciosa }
+        common_name: { type: string, description: English common name., example: Swiss Cheese Plant }
+        genus: { type: string, example: Monstera }
+        rank:
+          type: string
+          description: |
+            Open set. `species`, `genus` (a whole genus, with less precise numbers) or
+            `generic` (the type of a plant nobody has identified).
+        water_needs:
+          type: string
+          description: Open set. `low`, `medium` or `high`.
+        confidence:
+          type: string
+          description: Open set. How sure the catalogue is of this type's numbers - `low`, `medium` or `high`.
         temperature_c: { $ref: '#/components/schemas/Band' }
         humidity_pct: { $ref: '#/components/schemas/Band' }
         soil_moisture_pct: { $ref: '#/components/schemas/Band' }
 
-    SpeciesList:
+    SpeciesPage:
       type: object
       required: [items]
       properties:
         items:
           type: array
           items: { $ref: '#/components/schemas/Species' }
+        next_cursor: { type: string }
 
     Reading:
       type: object

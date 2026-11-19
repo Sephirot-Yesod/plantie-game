@@ -102,7 +102,7 @@ type Input struct {
 	Samples    []Sample // any order
 	Bands      assess.Bands
 	SpeciesKey string
-	Category   string // species category, e.g. "succulent"
+	WaterNeeds string // the plant type's watering class: low, medium or high
 	Now        time.Time
 	Location   *time.Location
 }
@@ -116,6 +116,9 @@ const maxGap = 2 * time.Hour
 type series struct {
 	at     []time.Time
 	values []float64
+	// bands, when set, holds the band each value is judged by. Air humidity needs it: how
+	// dry air is for a plant depends on the temperature at that moment (assess.Bands.At).
+	bands []assess.Band
 }
 
 func extract(samples []Sample, pick func(Sample) *float64) series {
@@ -147,13 +150,20 @@ func analyse(metric string, s series, band assess.Band) analysis {
 	if n == 0 {
 		return a
 	}
+	bandAt := func(i int) assess.Band {
+		if s.bands != nil {
+			return s.bands[i]
+		}
+		return band
+	}
 	a.hasData = true
 	a.latest = s.values[n-1]
-	a.level = band.Level(a.latest)
+	a.band = bandAt(n - 1) // what the report quotes is the range that applies now
+	a.level = a.band.Level(a.latest)
 
 	ideal, critical := 0, 0
 	for i, v := range s.values {
-		level := band.Level(v)
+		level := bandAt(i).Level(v)
 		if level == assess.Ideal {
 			ideal++
 		}
@@ -276,6 +286,11 @@ func Generate(in Input) Report {
 
 	temp := extract(samples, func(s Sample) *float64 { return s.Temperature })
 	hum := extract(samples, func(s Sample) *float64 { return s.Humidity })
+	for _, s := range samples {
+		if s.Humidity != nil {
+			hum.bands = append(hum.bands, in.Bands.At(s.Temperature).Humidity)
+		}
+	}
 	soil := extract(samples, func(s Sample) *float64 { return s.SoilMoisture })
 
 	t := analyse(assess.Temperature, temp, in.Bands.Temperature)
@@ -528,7 +543,7 @@ func expert(in Input, t, w analysis, temp series, loc *time.Location, score int)
 
 	fertiliser := Section{Key: "fertiliser"}
 	switch {
-	case in.Category == "succulent":
+	case in.WaterNeeds == "low": // succulents and other plants that should dry out
 		fertiliser.Items = []Msg{{Key: "srv.dx.expert.fertiliser.light", Params: map[string]any{"weeks": 6}}}
 	case score >= 70:
 		fertiliser.Items = []Msg{{Key: "srv.dx.expert.fertiliser.feed", Params: map[string]any{"weeks": 2}}}

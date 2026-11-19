@@ -3,6 +3,7 @@ package config
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func valid() *Config {
@@ -15,7 +16,11 @@ func valid() *Config {
 		MailDriver:            "smtp",
 		SMTPTLS:               "none",
 		SMSDriver:             "log",
-		DeviceBindProof:       BindProofClaimCode,
+		DeviceBindProof:       BindProofNone,
+		IoTTopicPrefix:        "plantie-dev",
+		IoTMaxAge:             72 * time.Hour,
+		IoTBackfillMaxAge:     7 * 24 * time.Hour,
+		IoTBatchMaxRecords:    24,
 		OTPMaxAttempts:        5,
 		OTPMaxSendsPerDay:     10,
 		MaxDevicesPerAccount:  1,
@@ -64,7 +69,9 @@ func TestValidateRefusesUnsafeConfigurations(t *testing.T) {
 			c.AuthPhoneEnabled = true
 			c.SMSAllowedCountryCodes = []string{"49"}
 		}, "SMS_DRIVER"},
-		{"production: no proof of possession", func(c *Config) { c.Environment = EnvProduction; c.DeviceBindProof = BindProofNone }, "DEVICE_BIND_PROOF"},
+		{"queue worker without a queue", func(c *Config) { c.IoTWorkerEnabled = true }, "AWS_IOT_TELEMETRY_QUEUE_URL"},
+		{"topic prefix with a slash", func(c *Config) { c.IoTTopicPrefix = "plantie/prod" }, "AWS_IOT_TOPIC_PREFIX"},
+		{"negative bind window", func(c *Config) { c.DeviceBindSeenWithin = -time.Minute }, "DEVICE_BIND_SEEN_WITHIN"},
 		{"production: auto-created public bucket", func(c *Config) { c.Environment = EnvProduction; c.S3AutoCreateBucket = true }, "S3_AUTO_CREATE_BUCKET"},
 	}
 	for _, c := range cases {

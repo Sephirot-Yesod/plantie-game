@@ -209,6 +209,13 @@
     "es": "Este dispositivo no está vinculado a ninguna cuenta.",
     "zh": "该设备尚未绑定账号。"
   },
+  "srv.error.device_not_seen": {
+    "en": "This monitor has not connected yet. Make sure it is switched on and connected to Wi-Fi, then try again.",
+    "de": "Dieser Monitor hat sich noch nicht verbunden. Stelle sicher, dass er eingeschaltet und mit dem WLAN verbunden ist, und versuche es erneut.",
+    "fr": "Ce moniteur ne s'est pas encore connecté. Vérifiez qu'il est allumé et connecté au Wi-Fi, puis réessayez.",
+    "es": "Este monitor aún no se ha conectado. Comprueba que está encendido y conectado al Wi-Fi e inténtalo de nuevo.",
+    "zh": "该监测仪尚未联网。请确认设备已开机并连接 Wi-Fi 后重试。"
+  },
   "srv.error.device_key_invalid": {
     "en": "The device key is not valid.",
     "de": "Der Geräteschlüssel ist ungültig.",
@@ -1014,49 +1021,42 @@
     "es": "Otra / no estoy seguro",
     "zh": "其他 / 不确定"
   },
-  "srv.species.cactus": {
-    "en": "Cactus",
-    "de": "Kaktus",
-    "fr": "Cactus",
-    "es": "Cactus",
-    "zh": "仙人掌"
-  },
-  "srv.species.aloe_vera": {
-    "en": "Aloe vera",
+  "srv.species.aloe": {
+    "en": "Aloe Vera",
     "de": "Aloe vera",
     "fr": "Aloe vera",
     "es": "Aloe vera",
     "zh": "芦荟"
   },
-  "srv.species.jade_plant": {
-    "en": "Jade plant",
+  "srv.species.crassula": {
+    "en": "Jade Plant",
     "de": "Geldbaum",
     "fr": "Arbre de jade",
     "es": "Árbol de jade",
     "zh": "玉树"
   },
-  "srv.species.snake_plant": {
-    "en": "Snake plant",
+  "srv.species.sansevieria_trifasciata": {
+    "en": "Snake Plant",
     "de": "Bogenhanf",
     "fr": "Langue de belle-mère",
     "es": "Lengua de suegra",
     "zh": "虎皮兰"
   },
-  "srv.species.zz_plant": {
-    "en": "ZZ plant",
+  "srv.species.zamioculcas_zamiifolia": {
+    "en": "ZZ Plant",
     "de": "Glücksfeder",
     "fr": "Plante ZZ",
     "es": "Planta ZZ",
     "zh": "金钱树"
   },
-  "srv.species.monstera": {
-    "en": "Monstera",
+  "srv.species.monstera_deliciosa": {
+    "en": "Swiss Cheese Plant",
     "de": "Monstera",
     "fr": "Monstera",
     "es": "Monstera",
     "zh": "龟背竹"
   },
-  "srv.species.pothos": {
+  "srv.species.epipremnum": {
     "en": "Pothos",
     "de": "Efeutute",
     "fr": "Pothos",
@@ -1070,63 +1070,21 @@
     "es": "Filodendro",
     "zh": "喜林芋"
   },
-  "srv.species.rubber_plant": {
-    "en": "Rubber plant",
-    "de": "Gummibaum",
-    "fr": "Caoutchouc",
-    "es": "Árbol del caucho",
-    "zh": "橡皮树"
-  },
-  "srv.species.fiddle_leaf_fig": {
-    "en": "Fiddle-leaf fig",
-    "de": "Geigenfeige",
-    "fr": "Figuier lyre",
-    "es": "Ficus lira",
-    "zh": "琴叶榕"
-  },
-  "srv.species.spider_plant": {
-    "en": "Spider plant",
-    "de": "Grünlilie",
-    "fr": "Plante araignée",
-    "es": "Cinta",
-    "zh": "吊兰"
-  },
-  "srv.species.peace_lily": {
-    "en": "Peace lily",
-    "de": "Einblatt",
-    "fr": "Fleur de lune",
-    "es": "Espatifilo",
-    "zh": "白掌"
-  },
-  "srv.species.african_violet": {
-    "en": "African violet",
-    "de": "Usambaraveilchen",
-    "fr": "Violette africaine",
-    "es": "Violeta africana",
-    "zh": "非洲堇"
-  },
-  "srv.species.orchid": {
-    "en": "Moth orchid",
+  "srv.species.phalaenopsis": {
+    "en": "Moth Orchid",
     "de": "Schmetterlingsorchidee",
     "fr": "Orchidée papillon",
     "es": "Orquídea mariposa",
     "zh": "蝴蝶兰"
   },
-  "srv.species.boston_fern": {
-    "en": "Boston fern",
+  "srv.species.nephrolepis_exaltata": {
+    "en": "Boston Fern",
     "de": "Schwertfarn",
     "fr": "Fougère de Boston",
     "es": "Helecho de Boston",
     "zh": "波士顿蕨"
   },
-  "srv.species.basil": {
-    "en": "Basil",
-    "de": "Basilikum",
-    "fr": "Basilic",
-    "es": "Albahaca",
-    "zh": "罗勒"
-  },
-  "srv.species.mint": {
+  "srv.species.mentha": {
     "en": "Mint",
     "de": "Minze",
     "fr": "Menthe",

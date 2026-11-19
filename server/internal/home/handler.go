@@ -115,6 +115,8 @@ func (h *Handler) GetHome(ctx context.Context, _ apigen.GetHomeRequestObject) (a
 		r := telemetry.ReadingToAPI(*latest)
 		out.LatestReading = &r
 		reading = &mood.Reading{Temperature: latest.TemperatureC, Humidity: latest.HumidityPct, SoilMoisture: latest.SoilMoisturePct}
+		// The humidity range shown next to the gauge is the one this reading is judged by.
+		bands = bands.At(latest.TemperatureC)
 	}
 	status := mood.Evaluate(reading, dev.Online, bands, now.In(loc).Hour())
 	out.Mood = &apigen.Mood{

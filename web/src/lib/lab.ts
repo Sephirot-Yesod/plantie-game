@@ -1,9 +1,12 @@
 // The Device Lab's virtual monitors. A virtual device is a row in the server's device
 // registry (created through the developer tools) plus, here in the browser, the values its
-// "sensors" currently show. Readings always travel through the real ingest endpoints:
+// "sensors" currently show. Readings always travel through the real ingest code:
 //
-//   app path     POST /devices/{id}/readings           (the phone uploads for the device)
-//   device path  POST /ingest/devices/{serial}/readings (the device uploads with its key)
+//   iot     what the hardware does: the monitor publishes a message of the plantie device
+//           protocol through AWS IoT. POST /dev/v1/iot/publish stands in for AWS IoT, its
+//           rule and the queue; behind it runs the code that reads the real queue.
+//   app     POST /devices/{id}/readings            (HTTP: an app uploading for the device)
+//   device  POST /ingest/devices/{serial}/readings (HTTP: a device uploading with a key)
 
 import { api, rawCall, unwrap } from "./api/client";
 import { dev, noteServerTime, serverNow, serverNowEstimate, type DevDeviceCreated, type DevDeviceRow } from "./api/dev";
@@ -11,7 +14,25 @@ import type { ReadingInput, ReadingsUploadResult } from "./api/types";
 import { bumpData } from "./state";
 import { createStore, loadStored, saveStored } from "./store";
 
-export type UploadPath = "app" | "device";
+export type UploadPath = "iot" | "app" | "device";
+
+// What became of an upload, whichever way it went.
+export interface UploadOutcome {
+  accepted: number;
+  duplicates: number;
+  rejected: Record<string, number>; // reason -> count
+  note?: string; // what else there is to say (the queue keeps the message, ...)
+  desiredIntervalMin?: number;
+}
+
+// The answer of POST /dev/v1/iot/publish (iotingest.Outcome, or a refusal).
+interface IotOutcome {
+  result: string; // stored | nothing | ignored | retry | not_bound | invalid
+  reason?: string;
+  accepted?: number;
+  duplicates?: number;
+  rejected?: number;
+}
 
 export interface LabValues {
   temperature_c: number;
@@ -26,10 +47,12 @@ export interface LabDevice {
   serial: string;
   ble_name: string;
   model: string;
-  // The two secrets a real monitor would hold: the claim code proves possession when
-  // binding, the ingest key signs direct uploads.
+  // Only for hardware that is not plantie's: a claim code would prove possession when
+  // binding (DEVICE_BIND_PROOF=claim_code), an ingest key signs uploads over HTTP.
   claim_code: string;
   ingest_key: string;
+  // Counts the samples this monitor has taken (sample_seq in its messages).
+  seq?: number;
   values: LabValues;
   // The reporting interval the device currently uses. It follows what the server asks
   // for in `desired.report_interval_min` after each upload.
@@ -53,7 +76,8 @@ export const PRESETS: { id: string; label: string; values: Partial<LabValues> }[
   { id: "healthy", label: "Healthy", values: { temperature_c: 23, humidity_pct: 55, soil_moisture_pct: 45 } },
   { id: "dry_soil", label: "Dry soil", values: { temperature_c: 23, humidity_pct: 50, soil_moisture_pct: 10 } },
   { id: "overwatered", label: "Overwatered", values: { temperature_c: 22, humidity_pct: 65, soil_moisture_pct: 93 } },
-  { id: "heat", label: "Heat", values: { temperature_c: 38, humidity_pct: 35, soil_moisture_pct: 40 } },
+  // Above the 38 °C an unidentified plant tolerates (plantie's generic profile).
+  { id: "heat", label: "Heat", values: { temperature_c: 40, humidity_pct: 60, soil_moisture_pct: 40 } },
   { id: "cold", label: "Cold", values: { temperature_c: 12, humidity_pct: 50, soil_moisture_pct: 45 } },
   { id: "dry_air", label: "Dry air", values: { temperature_c: 23, humidity_pct: 14, soil_moisture_pct: 45 } },
 ];
@@ -106,7 +130,7 @@ export async function createVirtualDevices(count: number): Promise<void> {
         ...d,
         values: { ...DEFAULT_VALUES },
         intervalMin: 10,
-        path: "app",
+        path: "iot",
         streamEverySec: 5,
         streaming: false,
       })),
@@ -155,7 +179,84 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
-export async function upload(device: LabDevice, readings: ReadingInput[], path: UploadPath): Promise<ReadingsUploadResult> {
+// ---- the monitor's own messages (the plantie device protocol) ----------------------------
+
+const MAX_RECORDS_PER_PACKET = 24;
+
+function unixSeconds(iso: string): number {
+  return Math.floor(Date.parse(iso) / 1000);
+}
+
+async function publish(device: LabDevice, payload: Record<string, unknown>): Promise<IotOutcome> {
+  return dev<IotOutcome>("POST", "/iot/publish", { id: device.serial, ...payload });
+}
+
+// What a monitor sends when it has joined Wi-Fi. The server registers a unit on its first
+// message and lets it be bound only while it has reported in during the last two hours.
+export async function powerOn(serial: string): Promise<void> {
+  const device = findDevice(serial);
+  if (!device) return;
+  const now = await serverNow();
+  await publish(device, {
+    type: "state_sync",
+    ts: Math.floor(now.getTime() / 1000),
+    boot_id: "lab",
+    communication_mode: "NORMAL_5M",
+    power_mode: "active",
+    reason: "startup",
+  });
+}
+
+// Sends readings as telemetry_batch packets, 24 samples at most per packet, oldest first.
+async function publishReadings(device: LabDevice, readings: ReadingInput[]): Promise<UploadOutcome> {
+  const outcome: UploadOutcome = { accepted: 0, duplicates: 0, rejected: {} };
+  const sorted = [...readings].sort((a, b) => unixSeconds(a.measured_at) - unixSeconds(b.measured_at));
+  let seq = findDevice(device.serial)?.seq ?? 0;
+  for (let i = 0; i < sorted.length; i += MAX_RECORDS_PER_PACKET) {
+    const chunk = sorted.slice(i, i + MAX_RECORDS_PER_PACKET);
+    const records = chunk.map((r) => ({
+      sample_seq: ++seq,
+      sampled_at: unixSeconds(r.measured_at),
+      params: {
+        temperature: r.temperature_c ?? -1, // -1 is "unknown" in this protocol
+        humidity: r.humidity_pct ?? -1,
+        soil: { humidity: r.soil_moisture_pct ?? -1 },
+      },
+      quality: { temperature: "ok", humidity: "ok", soil: "ok" },
+    }));
+    const sentAt = records[records.length - 1].sampled_at;
+    const answer = await publish(device, {
+      type: "telemetry_batch",
+      ts: sentAt,
+      boot_id: "lab",
+      packet_id: `lab-${seq}`,
+      packet_seq: seq,
+      communication_mode: chunk.length > 1 ? "ECO_60M" : "NORMAL_5M",
+      power_mode: "active",
+      battery: Math.round(device.values.battery_pct),
+      hardware_version: "T5-1.2",
+      software_version: FIRMWARE_VERSION,
+      records,
+    });
+    patchDevice(device.serial, { seq });
+    if (answer.result === "invalid") throw new Error(answer.reason ?? "the server refused the message");
+    outcome.accepted += answer.accepted ?? 0;
+    outcome.duplicates += answer.duplicates ?? 0;
+    if (answer.rejected) outcome.rejected.not_stored = (outcome.rejected.not_stored ?? 0) + answer.rejected;
+    if (answer.result === "retry") outcome.note = "nobody owns this monitor yet: the queue keeps the message for a few minutes";
+    if (answer.result === "not_bound") outcome.note = "nobody owns this monitor: the readings were dropped";
+  }
+  return outcome;
+}
+
+function fromHttp(result: ReadingsUploadResult): UploadOutcome {
+  const rejected: Record<string, number> = {};
+  for (const r of result.rejected) rejected[r.reason] = (rejected[r.reason] ?? 0) + 1;
+  return { accepted: result.accepted, duplicates: result.duplicates, rejected, desiredIntervalMin: result.desired.report_interval_min };
+}
+
+export async function upload(device: LabDevice, readings: ReadingInput[], path: UploadPath): Promise<UploadOutcome> {
+  if (path === "iot") return publishReadings(device, readings);
   const body = {
     readings,
     device: {
@@ -173,22 +274,21 @@ export async function upload(device: LabDevice, readings: ReadingInput[], path: 
           headers: { "Content-Type": "application/json", "X-Device-Key": device.ingest_key },
         });
   noteServerTime(result.server_time);
-  // A real device applies the interval the owner chose in the app; so does this one.
+  // A device on these HTTP paths applies the interval the owner chose in the app. (The
+  // plantie hardware decides its own rhythm: every 5 minutes, or hourly in low-power mode.)
   if (result.desired.report_interval_min !== device.intervalMin) {
     patchDevice(device.serial, { intervalMin: result.desired.report_interval_min });
   }
-  return result;
+  return fromHttp(result);
 }
 
-export function summarise(result: ReadingsUploadResult): string {
+export function summarise(result: UploadOutcome): string {
   const parts = [`accepted ${result.accepted}`];
   if (result.duplicates) parts.push(`duplicates ${result.duplicates}`);
-  if (result.rejected.length) {
-    const reasons: Record<string, number> = {};
-    for (const r of result.rejected) reasons[r.reason] = (reasons[r.reason] ?? 0) + 1;
-    parts.push("rejected " + Object.entries(reasons).map(([reason, n]) => `${n}× ${reason}`).join(", "));
-  }
-  parts.push(`desired interval ${result.desired.report_interval_min} min`);
+  const reasons = Object.entries(result.rejected);
+  if (reasons.length) parts.push("rejected " + reasons.map(([reason, n]) => `${n}× ${reason}`).join(", "));
+  if (result.desiredIntervalMin !== undefined) parts.push(`desired interval ${result.desiredIntervalMin} min`);
+  if (result.note) parts.push(result.note);
   return parts.join(" · ");
 }
 
@@ -199,7 +299,7 @@ export function note(serial: string, ok: boolean, text: string): void {
 }
 
 // Sends one reading with the device's current values, stamped with the server's time.
-export async function sendNow(serial: string, pathOverride?: UploadPath): Promise<ReadingsUploadResult> {
+export async function sendNow(serial: string, pathOverride?: UploadPath): Promise<UploadOutcome> {
   const device = findDevice(serial);
   if (!device) throw new Error(`Device ${serial} is not in the Device Lab of this browser.`);
   try {
@@ -308,11 +408,13 @@ export async function backfill(serial: string, days: number): Promise<BackfillTo
     for (let i = 0; i < batches; i++) {
       setBusy(serial, `uploading batch ${i + 1} of ${batches}`);
       const fresh = findDevice(serial) ?? device;
-      const result = await upload(fresh, series.slice(i * 500, (i + 1) * 500), fresh.path);
+      // History is filled over HTTP, 500 readings a call. The hardware's own messages carry
+      // 24 samples at most and nothing older than seven days.
+      const result = await upload(fresh, series.slice(i * 500, (i + 1) * 500), fresh.path === "device" ? "device" : "app");
       totals.sent += Math.min(500, series.length - i * 500);
       totals.accepted += result.accepted;
       totals.duplicates += result.duplicates;
-      for (const r of result.rejected) totals.rejected[r.reason] = (totals.rejected[r.reason] ?? 0) + 1;
+      for (const [reason, n] of Object.entries(result.rejected)) totals.rejected[reason] = (totals.rejected[reason] ?? 0) + n;
     }
     const rejected = Object.entries(totals.rejected).map(([reason, n]) => `${n}× ${reason}`).join(", ");
     note(serial, true, `backfill ${days} d: sent ${totals.sent}, accepted ${totals.accepted}, duplicates ${totals.duplicates}${rejected ? `, rejected ${rejected}` : ""}`);

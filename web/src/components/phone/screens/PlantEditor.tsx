@@ -8,7 +8,7 @@ import { useEffect, useState } from "react";
 
 import { syncData } from "@/lib/actions";
 import { api, singleLine, unwrap } from "@/lib/api/client";
-import type { Band } from "@/lib/api/types";
+import type { Band, Species } from "@/lib/api/types";
 import { formatTemperature, useT } from "@/lib/i18n";
 import { useAsync, useRefreshKeys } from "@/lib/hooks";
 import { dataStore, nav, prefsStore, toast } from "@/lib/state";
@@ -27,7 +27,19 @@ export function PlantEditor() {
     async () => (plantId ? unwrap(api.GET("/plants/{plant_id}", { params: { path: { plant_id: plantId } } })) : undefined),
     [plantId, ...keys],
   );
-  const species = useAsync(() => unwrap(api.GET("/species")), keys);
+
+  // The plant types are plantie's catalogue, about 1,100 of them, so the picker searches
+  // (GET /species?q=) instead of listing; the chosen type is loaded by its key.
+  const [query, setQuery] = useState("");
+  const [typed, setTyped] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(singleLine(typed)), 250); // not on every key stroke
+    return () => window.clearTimeout(timer);
+  }, [typed]);
+  const matches = useAsync(
+    async () => (query ? unwrap(api.GET("/species", { params: { query: { q: query, limit: 8 } } })) : undefined),
+    [query, prefs.lang],
+  );
 
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
@@ -74,7 +86,11 @@ export function PlantEditor() {
     }
   }
 
-  const chosen = species.data?.items.find((s) => s.key === speciesKey);
+  const chosenType = useAsync<Species | undefined>(
+    async () => unwrap(api.GET("/species/{species_key}", { params: { path: { species_key: speciesKey } } })),
+    [speciesKey, prefs.lang],
+  );
+  const chosen = chosenType.data?.key === speciesKey ? chosenType.data : undefined;
   const range = (band: Band, temperature: boolean) =>
     temperature
       ? `${formatTemperature(band.ideal_min, prefs.unit, 0)}–${formatTemperature(band.ideal_max, prefs.unit, 0)}`
@@ -84,7 +100,7 @@ export function PlantEditor() {
     <div className="nav-screen">
       <BackButton />
       <Title>🌿 {t("app_plant_edit")}</Title>
-      <ErrorLine error={plant.error ?? species.error} />
+      <ErrorLine error={plant.error ?? chosenType.error} />
       {!loaded ? (
         plant.error ? null : (
           <Skeleton lines={4} />
@@ -101,27 +117,56 @@ export function PlantEditor() {
           </div>
           <div className="field">
             <label htmlFor="pl-species">{t("app_plant_species_l")}</label>
-            <select id="pl-species" value={speciesKey} onChange={(e) => setSpeciesKey(e.target.value)}>
-              {(species.data?.items ?? [{ key: loaded.species_key, name: loaded.species_name }]).map((s) => (
-                <option key={s.key} value={s.key}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          {chosen ? (
-            <div className="card" style={{ padding: 12 }}>
-              <div className="muted" style={{ fontSize: 12 }}>
-                {chosen.latin_name ? <i>{chosen.latin_name} · </i> : null}
-                {t("app_ideal_ranges")}
-              </div>
-              <div className="row" style={{ fontSize: 13, marginTop: 6 }}>
-                <span>🌡️ {range(chosen.temperature_c, true)}</span>
-                <span>💧 {range(chosen.humidity_pct, false)}</span>
-                <span>🌱 {range(chosen.soil_moisture_pct, false)}</span>
-              </div>
+            <div className="card" style={{ padding: 12, marginBottom: 8 }}>
+              <b>{chosen?.name ?? (speciesKey === loaded.species_key ? loaded.species_name : "…")}</b>
+              {chosen?.latin_name && chosen.latin_name !== chosen.name ? (
+                <i className="muted" style={{ fontSize: 12 }}>
+                  {" "}
+                  · {chosen.latin_name}
+                  {chosen.rank === "genus" ? ` (${t("app_species_genus")})` : ""}
+                </i>
+              ) : null}
+              {chosen ? (
+                <>
+                  <div className="row" style={{ fontSize: 13, marginTop: 6 }}>
+                    <span>🌡️ {range(chosen.temperature_c, true)}</span>
+                    <span>💧 {range(chosen.humidity_pct, false)}</span>
+                    <span>🌱 {range(chosen.soil_moisture_pct, false)}</span>
+                  </div>
+                  <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                    {t("app_species_estimate")}
+                  </div>
+                </>
+              ) : null}
             </div>
-          ) : null}
+            <input id="pl-species" type="search" maxLength={60} placeholder={t("app_species_search")} value={typed} onChange={(e) => setTyped(e.target.value)} />
+            {query && matches.data ? (
+              <div className="card" style={{ padding: 4, marginTop: 6 }}>
+                {matches.data.items.length === 0 ? (
+                  <div className="muted" style={{ fontSize: 12, padding: 8 }}>
+                    {t("app_species_none")}
+                  </div>
+                ) : (
+                  matches.data.items.map((s) => (
+                    <button
+                      key={s.key}
+                      type="button"
+                      className="species-option"
+                      onClick={() => {
+                        setSpeciesKey(s.key);
+                        setTyped("");
+                        setQuery("");
+                      }}
+                    >
+                      <span>{s.name}</span>
+                      {s.latin_name && s.latin_name !== s.name ? <i className="muted"> · {s.latin_name}</i> : null}
+                    </button>
+                  ))
+                )}
+              </div>
+            ) : null}
+            <ErrorLine error={matches.error} />
+          </div>
 
           <div className="card">
             <div className="row">

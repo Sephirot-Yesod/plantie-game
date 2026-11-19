@@ -1,7 +1,7 @@
 # plantemoji API guide
 
 For the iOS team and anyone calling the backend. The contract itself is
-[`server/api/openapi.yaml`](../server/api/openapi.yaml): 33 operations, every request and
+[`server/api/openapi.yaml`](../server/api/openapi.yaml): 34 operations, every request and
 response shape, generated into the Go server and checked on every request and in every test.
 This guide covers what a schema cannot say: conventions, the order of calls, and what each
 error means.
@@ -123,45 +123,67 @@ they apply the moment they change.
 
 ### 4.2 Onboarding and binding (PRD FR-1)
 
+The monitor is the hardware of the plantie system: it has Wi-Fi, sends its readings to the
+cloud by itself, and is bound by its id (details in [`PROTOCOL.device.md`](PROTOCOL.device.md)).
+
 ```
-scan over BLE -> user picks a monitor -> read serial + claim_code from it (pairing mode)
+set the monitor up over Bluetooth (Wi-Fi) and read its device id
+wait until it is connected
 POST /auth/code, POST /auth/verify           (if not signed in)
-POST /devices {serial, claim_code}           -> {device, plant, already_bound, points_awarded, points_balance}
+POST /devices {serial}                       -> {device, plant, already_bound, points_awarded, points_balance}
 ```
 
-- `403 bind_proof_invalid`: unknown serial or wrong code (deliberately the same answer).
+- `serial` is the device id, for example `Plantiemoji-000042`.
+- `403 bind_proof_invalid`: the server has never heard from a monitor with this id.
+- `409 device_not_seen`: the monitor has not reported to the cloud in the last two hours.
+  It is switched off or not on Wi-Fi yet; let the user check, then try again.
 - `409 device_bound_elsewhere`: it belongs to another account and must be unbound there.
 - `409 device_limit_reached`: this release allows one device per account (`params.limit`).
+- `429 rate_limited`: too many attempts (20 an hour per account, 10 an hour per device id).
 - Binding the device you already have returns `already_bound: true` and no points.
 - `points_awarded` is 100 on an account's first bind with a monitor that has never earned
   the bonus, otherwise 0. Show it on the success screen.
 - A plant ("My plant", generic type) is created with the binding; `PATCH /plants/{id}` sets
-  name, location, plant type (`GET /species`) and the watering reminder time.
+  name, location, plant type and the watering reminder time.
+- `claim_code` in the request is for hardware with a pairing secret and is ignored otherwise.
 
 The binding lives on the server. Local state is a cache: `GET /home` → `binding_state`
 decides between onboarding (`unbound`) and the monitoring home (`bound`).
 
+**Choosing the plant type.** There are about 1,100 types (species and whole genera, from
+the plantie catalogue), so the picker is a search box:
+
+- `GET /species?q=monst` returns a page of matches (default 30, `limit` up to 100,
+  `next_cursor` for more). The text is looked for in the Latin name, the English common
+  name and, where a translation exists, the name in the request's language. Without `q` the
+  list starts with the generic type and continues by Latin name.
+- `GET /species/{species_key}` returns one type, for showing the current choice.
+- `name` is what to show (translated name, else English common name, else Latin name);
+  `rank` is `species`, `genus` (less precise numbers) or `generic`.
+
 ### 4.3 Readings (PRD FR-2)
 
-For a monitor that only talks to the phone, the app is the gateway:
+**The app does not upload readings.** The monitor sends them itself (every five minutes, or
+hourly in its low-power mode), and the app reads `GET /home` and the history endpoints.
+After binding, the first values usually appear within five minutes; the samples the
+monitor took in the ten minutes before it was bound are kept, so there is often a value at
+once.
+
+For hardware without its own connection the API has two upload endpoints, which the current
+monitor does not use:
 
 ```
-POST /devices/{device_id}/readings
+POST /devices/{device_id}/readings          (the owner's app uploads for the device)
+POST /ingest/devices/{serial}/readings      (the device uploads with X-Device-Key)
 { "readings": [ {"measured_at": "2026-11-19T08:00:00Z", "temperature_c": 24.1, "humidity_pct": 45, "soil_moisture_pct": 38} ],
   "device":   { "battery_pct": 86, "rssi_dbm": -58, "firmware_version": "2.1.4", "report_interval_min": 10 } }
 -> { "accepted": 1, "duplicates": 0, "rejected": [], "desired": {"report_interval_min": 10}, "server_time": "…" }
 ```
 
-- Up to 500 readings per call; send larger buffers in several calls.
-- Each reading is judged separately. `rejected` lists `{index, reason}`: `in_future` (more
-  than 5 minutes ahead of the server), `too_old` (more than 30 days), `before_binding`
-  (sampled before this account bound the device), `empty`, `out_of_range`,
-  `duplicate_in_batch`. Drop rejected readings; do not retry them.
+- Up to 500 readings per call. Each reading is judged separately; `rejected` lists
+  `{index, reason}`: `in_future` (more than 5 minutes ahead of the server), `too_old` (more
+  than 30 days), `before_binding`, `empty`, `out_of_range`, `duplicate_in_batch`.
 - `duplicates` are readings the server already had. Retrying a whole batch is safe.
-- Apply `desired.report_interval_min` to the device (it changes when the user picks another
-  interval in device management).
-- A monitor with its own connection uses `POST /ingest/devices/{serial}/readings` with
-  `X-Device-Key` instead; body and answer are identical.
 
 ### 4.4 Home (PRD FR-2)
 
@@ -170,10 +192,14 @@ POST /devices/{device_id}/readings
 gauges: value, `level`, localized `label`, `range`), `diagnosis_quota`, `latest_diagnosis`,
 `membership`, `points_balance`, `refresh_after_s`.
 
-- Poll again after `refresh_after_s` while in the foreground (it follows the device's
-  reporting interval) and on pull-to-refresh.
+- Poll again after `refresh_after_s` while in the foreground and on pull-to-refresh.
 - `device.online` is false when no new reading arrived for two hours. `mood.state` is then
-  `offline`; keep showing the last values with an offline indicator.
+  `offline`; keep showing the last values with an offline indicator. `device.signal` is
+  `unknown` with the current hardware, which does not report signal strength.
+- A gauge's `range` is what the reading was judged by. For air humidity it depends on the
+  temperature of the reading (the plant data describes dryness as vapour pressure deficit),
+  so the same plant shows a different ideal humidity range in a cool room than in a hot one.
+  Show the range that comes with the reading; do not cache it per plant type.
 - `mood.code` is the status (`happy`, `thirsty`, `drowned`, `hot`, `cold`, `frozen`, `dry`,
   `stuffy`, `doze_off`, `hibernation`, `peaceful`); `mood.emoji` is a fallback when the app
   has no artwork for a code.
@@ -212,6 +238,10 @@ POST /diagnoses {plant_id}        header: Idempotency-Key: <uuid per tap>
 
 - `GET /devices/{id}`, `PATCH /devices/{id}` with `name` (1 to 20 characters, counted as
   Unicode code points; trim before sending) and/or `report_interval_min` (10, 30, 60).
+  The interval is stored, but the current hardware decides its own rhythm (every five
+  minutes, or hourly in low-power mode); `reported_interval_min` says what it is doing.
+  Making the setting take effect needs the device-rules channel that is not built yet
+  (`PROTOCOL.device.md`, section 7).
 - `DELETE /devices/{id}` unbinds. From that moment the plant's readings and reports are not
   readable and nothing is sent about it; clear the local copy and show onboarding. The
   server keeps the data for 30 days: binding the same monitor to the same account again
@@ -257,7 +287,7 @@ POST /diagnoses {plant_id}        header: Idempotency-Key: <uuid per tap>
 | `GET /plants`, `GET /plants/{id}`, `PATCH /plants/{id}` | bearer | Plant profile |
 | `GET /plants/{id}/history` | bearer | Chart data for 24h / 7d / 30d |
 | `GET /plants/{id}/readings` | bearer | Recent readings |
-| `GET /species` | bearer | Plant types and their ideal ranges |
+| `GET /species`, `GET /species/{species_key}` | bearer | Search plant types; one plant type |
 | `GET /diagnosis-quota` | bearer | Free allowance |
 | `POST /diagnoses`, `GET /diagnoses`, `GET /diagnoses/{id}` | bearer | Diagnose; history; one report |
 
@@ -295,10 +325,11 @@ Outside the contract: `GET /healthz`, `GET /readyz`, and the developer endpoints
 | `deletion_not_pending` | 409 | Nothing to withdraw | |
 | `image_invalid` | 422 | Not a readable JPEG or PNG | |
 | `storage_unavailable` | 503 | Picture storage is down or not configured | |
-| `bind_proof_invalid` | 403 | Unknown serial or wrong claim code | |
+| `bind_proof_invalid` | 403 | No monitor with this id is known (or, for hardware with a pairing secret, the claim code is wrong) | |
 | `device_bound_elsewhere` | 409 | Device belongs to another account | |
 | `device_limit_reached` | 409 | Account already has its device(s) | `limit` |
 | `device_not_bound` | 409 | Direct upload for a device nobody owns | |
+| `device_not_seen` | 409 | The monitor has not reported to the cloud in the last two hours, so it cannot be bound | |
 | `device_key_invalid` | 401 | Missing or wrong `X-Device-Key` | |
 | `device_offline` | 409 | Diagnosis needs a device that reported within two hours | |
 | `no_readings` | 409 | Diagnosis without any reading | |
@@ -321,6 +352,8 @@ simulator and `make e2e` use them to test without hardware, an iPhone or waiting
 | `POST /dev/v1/devices {count?, model?}` | Create virtual monitors; returns `serial`, `claim_code`, `ingest_key` (shown only here) |
 | `GET /dev/v1/devices` | Registry with who has what |
 | `POST /dev/v1/devices/{serial}/backdate-binding {days}` | Let readings from before the bind be uploaded (for backfilling history) |
+| `POST /dev/v1/iot/publish` | What a monitor publishes (`PROTOCOL.device.md`, section 2); stands in for AWS IoT, its rule and the queue |
+| `POST /dev/v1/iot/queue` | A complete queue message body, to try out what the queue worker does with it |
 | `POST /dev/v1/entitlements {user_id \| identifier, days}`, `DELETE /dev/v1/entitlements?user_id=` | Grant / remove membership (stands in for a purchase) |
 | `POST /dev/v1/sweeps/{name}/run` | Run `ensure_partitions`, `cleanup_auth`, `purge_plants` or `purge_accounts` now |
 | `PUT` / `DELETE /dev/v1/i18n/{locale}/{key}` | Edit or remove one translation (to see the English fallback) |
@@ -335,3 +368,7 @@ notifications and the message centre, and the admin console are later milestones
 plan and [`ARCHITECTURE.md`](ARCHITECTURE.md). The data model already has their anchors
 (`installations`, `entitlements`, the points ledger, `events`), so they will be added
 without changing what exists. Membership today can only come from a developer grant.
+
+Also not built yet: everything the server would send **to** the monitor (the emoji on its
+screen, its rules and reporting rhythm, firmware updates). The monitor's readings arrive and
+the app shows them; see [`PROTOCOL.device.md`](PROTOCOL.device.md), section 7.

@@ -17,6 +17,7 @@ import {
   type LabValues,
   note,
   patchDevice,
+  powerOn,
   PRESETS,
   sendNow,
   signalLevel,
@@ -104,10 +105,10 @@ function DeviceCard({ device }: { device: LabDevice }) {
       {showSecrets ? (
         <div className="mt-2 space-y-1 text-sm text-stone-600">
           <div>
-            Claim code (read over Bluetooth while pairing; proves possession at bind): <Mono wrap>{device.claim_code}</Mono>
+            Claim code (only when the server runs with DEVICE_BIND_PROOF=claim_code; plantie's hardware has none): <Mono wrap>{device.claim_code}</Mono>
           </div>
           <div>
-            Ingest key (kept in the firmware; signs direct uploads): <Mono wrap>{device.ingest_key}</Mono>
+            Ingest key (signs uploads on the HTTP device path): <Mono wrap>{device.ingest_key}</Mono>
           </div>
         </div>
       ) : null}
@@ -148,8 +149,9 @@ function DeviceCard({ device }: { device: LabDevice }) {
         <span className="text-stone-600">Upload as</span>
         {(
           [
-            ["app", "the app, for the device (bearer token)"],
-            ["device", "the device itself (X-Device-Key)"],
+            ["iot", "the monitor, through AWS IoT (what the hardware does)"],
+            ["app", "an app over HTTP (bearer token)"],
+            ["device", "a device over HTTP (X-Device-Key)"],
           ] as [UploadPath, string][]
         ).map(([value, label]) => (
           <label key={value} className="flex items-center gap-1.5">
@@ -160,7 +162,7 @@ function DeviceCard({ device }: { device: LabDevice }) {
       </div>
       {appPathBlocked ? (
         <p className="mt-1 text-xs text-amber-700">
-          The app path needs the owner: {session ? "bind this device on the phone first" : "sign in on the phone and bind this device"}, or switch to the device path.
+          The app path needs the owner: {session ? "bind this device on the phone first" : "sign in on the phone and bind this device"}, or switch to another path.
         </p>
       ) : null}
 
@@ -202,6 +204,22 @@ function DeviceCard({ device }: { device: LabDevice }) {
         <Button disabled={working || !!busy} onClick={() => void goOffline()} title="Stops streaming and moves the server clock 2 h 5 min ahead">
           Go offline
         </Button>
+        <Button
+          disabled={working || !!busy}
+          title="Sends the start-up message a monitor sends when it has joined Wi-Fi"
+          onClick={() =>
+            void run(async () => {
+              try {
+                await powerOn(device.serial);
+                note(device.serial, true, "reported in (start-up message)");
+              } catch (err) {
+                note(device.serial, false, errorText(err));
+              }
+            })
+          }
+        >
+          Report in
+        </Button>
       </div>
 
       {busy ? <div className="mt-2 text-sm text-violet-700">⏳ {busy}</div> : null}
@@ -239,9 +257,11 @@ export function LabPanel() {
       intro={
         <>
           Virtual plantemoji monitors. Create one, bind it on the phone, then drive its sensors from here. Readings are stamped with the{" "}
-          <b>server&apos;s</b> time (see Dev Tools: the clock can be moved), and travel through the real ingest endpoints. Backfill fills the past with a
-          daily temperature curve and a watering sawtooth that end at the values the sliders show. <b>Go offline</b> stops streaming and moves the server
-          clock 2 h 5 min ahead, because &quot;offline&quot; means no data for more than two hours.
+          <b>server&apos;s</b> time (see Dev Tools: the clock can be moved). By default a monitor reports the way the hardware does: it publishes
+          messages of the plantie device protocol, and a developer endpoint stands in for AWS IoT and its queue. Backfill fills the past (over HTTP)
+          with a daily temperature curve and a watering sawtooth that end at the values the sliders show. <b>Go offline</b> stops streaming and moves
+          the server clock 2 h 5 min ahead, because &quot;offline&quot; means no data for more than two hours; a monitor that has been silent that
+          long must <b>report in</b> before it can be bound.
         </>
       }
     >

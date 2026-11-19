@@ -8,6 +8,8 @@
 // later without changing the API.
 package assess
 
+import "math"
+
 // Level is where a value sits relative to a band.
 type Level string
 
@@ -65,6 +67,25 @@ type Bands struct {
 	Temperature  Band
 	Humidity     Band
 	SoilMoisture Band
+	// VPD is the plant type's vapour-pressure-deficit band in kPa, when it has one. It is
+	// what the plant-type data really says about air humidity (see At); Humidity above is
+	// the same band expressed in percent at the type's ideal temperature.
+	VPD *Band
+}
+
+// At returns the bands to judge a reading taken at the given air temperature.
+//
+// How dry air is for a plant depends on temperature as well as on relative humidity: 45 %
+// is comfortable at 18 °C and parching at 30 °C. The plant-type data (taken from plantie,
+// which judges air by vapour pressure deficit) therefore gives a VPD band, and the humidity
+// band in percent is worked out from it for the temperature of the moment. Without a VPD
+// band or without a temperature, the fixed humidity band is used.
+func (b Bands) At(temperatureC *float64) Bands {
+	if b.VPD == nil || temperatureC == nil {
+		return b
+	}
+	b.Humidity = HumidityBandFromVPD(*b.VPD, *temperatureC)
+	return b
 }
 
 // For returns the band of a metric.
@@ -77,4 +98,29 @@ func (b Bands) For(metric string) Band {
 	default:
 		return b.SoilMoisture
 	}
+}
+
+// SaturationVapourPressure is the most water vapour air can hold at a temperature, in kPa
+// (Tetens' formula, the one plantie's risk engine uses).
+func SaturationVapourPressure(temperatureC float64) float64 {
+	return 0.6108 * math.Exp(17.27*temperatureC/(temperatureC+237.3))
+}
+
+// VPD is the vapour pressure deficit in kPa of air at a temperature (°C) and relative
+// humidity (%): how much more water vapour the air could take up. Never negative.
+func VPD(temperatureC, humidityPct float64) float64 {
+	return math.Max(0, SaturationVapourPressure(temperatureC)*(1-humidityPct/100))
+}
+
+// HumidityBandFromVPD expresses a VPD band (kPa) as a relative-humidity band (%) at one
+// temperature. The order turns around: a high deficit is dry air, so the band's upper VPD
+// limit becomes the lower humidity limit. Values are whole percent (so that what is shown
+// is exactly what a reading is judged by) and clamped to 0..100, which in cold air can
+// make limits coincide (air at 5 °C cannot reach the deficit that would be too dry).
+func HumidityBandFromVPD(vpd Band, temperatureC float64) Band {
+	es := SaturationVapourPressure(temperatureC)
+	rh := func(deficit float64) float64 {
+		return math.Round(math.Min(100, math.Max(0, 100*(1-deficit/es))))
+	}
+	return Band{Min: rh(vpd.Max), IdealMin: rh(vpd.IdealMax), IdealMax: rh(vpd.IdealMin), Max: rh(vpd.Min)}
 }
