@@ -25,7 +25,12 @@ monitor ──MQTT/TLS──▶ AWS IoT Core ──IoT rule──▶ SQS queue �
   `topic_device_id` (third topic level), `mqtt_topic` and `mqtt_client_id`. For example:
   `SELECT *, topic(3) AS topic_device_id, topic() AS mqtt_topic, clientid() AS mqtt_client_id FROM '<prefix>/data/+'`.
 - The queue needs a dead-letter queue (plantie uses a maximum receive count of 5): a message
-  this server refuses is left on the queue on purpose and ends up there.
+  this server refuses is left on the queue on purpose and ends up there. **The worker checks
+  this when it starts and the server refuses to start without it**, as plantie's does. It
+  also checks that the count leaves room for the samples it keeps waiting (section 4): with
+  the defaults (ten minutes, a visibility timeout of 180 s) that takes five deliveries.
+- The server's role needs `sqs:ReceiveMessage`, `sqs:DeleteMessage` and
+  `sqs:GetQueueAttributes` on the queue.
 
 Settings (same names as in the plantie server):
 

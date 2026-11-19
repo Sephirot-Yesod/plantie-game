@@ -115,58 +115,65 @@ export function PlantEditor() {
             <label htmlFor="pl-loc">{t("app_plant_location_l")}</label>
             <input id="pl-loc" maxLength={30} value={location} onChange={(e) => setLocation(e.target.value)} />
           </div>
-          <div className="field">
-            <label htmlFor="pl-species">{t("app_plant_species_l")}</label>
-            <div className="card" style={{ padding: 12, marginBottom: 8 }}>
-              <b>{chosen?.name ?? (speciesKey === loaded.species_key ? loaded.species_name : "…")}</b>
-              {chosen?.latin_name && chosen.latin_name !== chosen.name ? (
-                <i className="muted" style={{ fontSize: 12 }}>
-                  {" "}
-                  · {chosen.latin_name}
-                  {chosen.rank === "genus" ? ` (${t("app_species_genus")})` : ""}
-                </i>
-              ) : null}
-              {chosen ? (
-                <>
-                  <div className="row" style={{ fontSize: 13, marginTop: 6 }}>
-                    <span>🌡️ {range(chosen.temperature_c, true)}</span>
-                    <span>💧 {range(chosen.humidity_pct, false)}</span>
-                    <span>🌱 {range(chosen.soil_moisture_pct, false)}</span>
-                  </div>
-                  <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
-                    {t("app_species_estimate")}
-                  </div>
-                </>
-              ) : null}
+          {/* The plant type: what is chosen now, then a search box and its results. (A .field
+              is one line with a label and an input, so these are siblings, not one field.) */}
+          <div className="card" style={{ padding: 12, marginBottom: 10 }}>
+            <div className="muted" style={{ fontSize: 12, marginBottom: 4 }}>
+              {t("app_plant_species_l")}
             </div>
-            <input id="pl-species" type="search" maxLength={60} placeholder={t("app_species_search")} value={typed} onChange={(e) => setTyped(e.target.value)} />
-            {query && matches.data ? (
-              <div className="card" style={{ padding: 4, marginTop: 6 }}>
-                {matches.data.items.length === 0 ? (
-                  <div className="muted" style={{ fontSize: 12, padding: 8 }}>
-                    {t("app_species_none")}
-                  </div>
-                ) : (
-                  matches.data.items.map((s) => (
-                    <button
-                      key={s.key}
-                      type="button"
-                      className="species-option"
-                      onClick={() => {
-                        setSpeciesKey(s.key);
-                        setTyped("");
-                        setQuery("");
-                      }}
-                    >
-                      <span>{s.name}</span>
-                      {s.latin_name && s.latin_name !== s.name ? <i className="muted"> · {s.latin_name}</i> : null}
-                    </button>
-                  ))
-                )}
-              </div>
+            <b>{chosen?.name ?? (speciesKey === loaded.species_key ? loaded.species_name : "…")}</b>
+            {chosen?.latin_name && chosen.latin_name !== chosen.name ? (
+              <i className="muted" style={{ fontSize: 12 }}>
+                {" "}
+                · {chosen.latin_name}
+                {chosen.rank === "genus" ? ` (${t("app_species_genus")})` : ""}
+              </i>
             ) : null}
-            <ErrorLine error={matches.error} />
+            {chosen ? (
+              <>
+                <div className="row" style={{ fontSize: 13, marginTop: 6 }}>
+                  <span>🌡️ {range(chosen.temperature_c, true)}</span>
+                  <span>💧 {range(chosen.humidity_pct, false)}</span>
+                  <span>🌱 {range(chosen.soil_moisture_pct, false)}</span>
+                </div>
+                <div className="muted" style={{ fontSize: 11, marginTop: 4 }}>
+                  {t("app_species_estimate")}
+                </div>
+              </>
+            ) : null}
           </div>
+          <div className="field">
+            <label htmlFor="pl-species" style={{ minWidth: 0 }}>
+              🔎
+            </label>
+            <input id="pl-species" type="search" maxLength={60} placeholder={t("app_species_search")} value={typed} onChange={(e) => setTyped(e.target.value)} />
+          </div>
+          {query && matches.data ? (
+            <div className="card" style={{ padding: 4, marginBottom: 10 }}>
+              {matches.data.items.length === 0 ? (
+                <div className="muted" style={{ fontSize: 12, padding: 8 }}>
+                  {t("app_species_none")}
+                </div>
+              ) : (
+                matches.data.items.map((s) => (
+                  <button
+                    key={s.key}
+                    type="button"
+                    className="species-option"
+                    onClick={() => {
+                      setSpeciesKey(s.key);
+                      setTyped("");
+                      setQuery("");
+                    }}
+                  >
+                    <span>{s.name}</span>
+                    {s.latin_name && s.latin_name !== s.name ? <i className="muted"> · {s.latin_name}</i> : null}
+                  </button>
+                ))
+              )}
+            </div>
+          ) : null}
+          <ErrorLine error={matches.error} />
 
           <div className="card">
             <div className="row">

@@ -255,6 +255,11 @@ func serve(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
+		setup, err := queue.Check(ctx, cfg.DevicePrebindGrace)
+		if err != nil {
+			return err
+		}
+		logger.Info("device message queue is ready", "max_receive_count", setup.MaxReceiveCount)
 		worker := &iotingest.Worker{Queue: queue, Service: app.IoT, Log: logger, ErrorSleep: cfg.IoTSQSErrorSleep}
 		go worker.Run(ctx)
 	}

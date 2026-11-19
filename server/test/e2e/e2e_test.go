@@ -205,9 +205,17 @@ type monitor struct {
 	seq    int
 }
 
+// Ids for this run's monitors: a starting point that differs from run to run, then
+// counting up, so no two monitors of one run share an id.
+var (
+	firstMonitor = time.Now().UnixNano()%800000 + 100000
+	monitors     int64
+)
+
 // newMonitor is a unit fresh from the factory: it has an id and has never been switched on.
 func newMonitor() *monitor {
-	return &monitor{serial: fmt.Sprintf("Plantiemoji-%06d", time.Now().UnixNano()%900000+100000), seq: 1}
+	monitors++
+	return &monitor{serial: fmt.Sprintf("Plantiemoji-%06d", firstMonitor+monitors), seq: 1}
 }
 
 func (m *monitor) publish(t *testing.T, payload map[string]any) map[string]any {
