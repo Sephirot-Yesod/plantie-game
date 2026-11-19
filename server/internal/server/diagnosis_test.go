@@ -229,13 +229,13 @@ func TestDiagnosisReportContent(t *testing.T) {
 	app := testkit.NewApp(t)
 	c, bind, _ := app.Owner()
 	weekOfReadings(app, c, bind)
-	c.Do(http.MethodPatch, "/plants/"+bind.Plant.Id.String(), map[string]any{"name": "Monty", "species_key": "monstera"}).OK(200)
+	c.Do(http.MethodPatch, "/plants/"+bind.Plant.Id.String(), map[string]any{"name": "Monty", "species_key": "monstera_deliciosa"}).OK(200)
 	app.GrantVIP(c.UserID, 30)
 
 	var d apigen.Diagnosis
 	diagnose(c, bind.Plant.Id, "").OK(200).Into(&d)
 
-	if d.PlantName != "Monty" || d.SpeciesKey != "monstera" || d.SpeciesName != "Monstera" || d.Confidence != "normal" {
+	if d.PlantName != "Monty" || d.SpeciesKey != "monstera_deliciosa" || d.SpeciesName != "Swiss Cheese Plant" || d.Confidence != "normal" {
 		t.Errorf("header = %+v", d)
 	}
 	if d.Score < 70 || d.Score > 100 || (d.Verdict != "healthy" && d.Verdict != "fair") || !strings.Contains(d.Summary, "Monty") {
@@ -273,7 +273,7 @@ func TestDiagnosisReportContent(t *testing.T) {
 	if last := d.CarePlan[6].Tasks; last[len(last)-1] != "Run a new diagnosis" {
 		t.Errorf("day 7 = %v", last)
 	}
-	if risk := d.Expert.Sections[0]; !strings.Contains(risk.Items[0], "Monstera") || !strings.Contains(risk.Items[0], "20°C–30°C") {
+	if risk := d.Expert.Sections[0]; !strings.Contains(risk.Items[0], "Swiss Cheese Plant") || !strings.Contains(risk.Items[0], "21°C–29°C") {
 		t.Errorf("expert risk = %v", risk.Items)
 	}
 
@@ -290,7 +290,7 @@ func TestDiagnosisReportContent(t *testing.T) {
 			t.Errorf("French temperature = %+v", dim)
 		}
 	}
-	if fr.Expert.Sections[1].Title != "Plan de transition saisonnière" || !strings.Contains(fr.Expert.Sections[0].Items[0], "68°F–86°F") {
+	if fr.Expert.Sections[1].Title != "Plan de transition saisonnière" || !strings.Contains(fr.Expert.Sections[0].Items[0], "70°F–84°F") {
 		t.Errorf("French expert = %+v", fr.Expert.Sections)
 	}
 	if strings.Contains(strings.Join(fr.Tips, " "), "srv.") || strings.Contains(fr.Summary, "{") {
@@ -303,14 +303,15 @@ func TestDiagnosisReactsToProblems(t *testing.T) {
 	c, bind, _ := app.Owner()
 	app.Backdate(bind.Device.Id, 3*24*time.Hour)
 	now := app.Clock.Now()
-	// Two days of cold, bone-dry soil and dry air.
+	// Two days near freezing with bone-dry soil. (The air is not a problem: at 2 °C even
+	// 20 % humidity is a small vapour pressure deficit.)
 	var batch []map[string]any
 	for i := 48; i >= 1; i-- {
-		batch = append(batch, testkit.R(now.Add(-time.Duration(i)*time.Hour), 7, 20, 6))
+		batch = append(batch, testkit.R(now.Add(-time.Duration(i)*time.Hour), 2, 20, 6))
 	}
 	c.Upload(bind.Device.Id, batch...)
 	app.Clock.Advance(10 * time.Minute)
-	c.Upload(bind.Device.Id, testkit.R(app.Clock.Now(), 7, 20, 6))
+	c.Upload(bind.Device.Id, testkit.R(app.Clock.Now(), 2, 20, 6))
 	app.GrantVIP(c.UserID, 30)
 
 	var d apigen.Diagnosis

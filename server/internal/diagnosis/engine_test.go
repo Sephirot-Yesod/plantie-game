@@ -64,7 +64,7 @@ func section(r Report, key string) string {
 }
 
 func TestHealthyWeek(t *testing.T) {
-	r := Generate(Input{Samples: hourly(168, constant(23), constant(55), constant(45)), Bands: generic, SpeciesKey: "generic", Category: "generic", Now: now})
+	r := Generate(Input{Samples: hourly(168, constant(23), constant(55), constant(45)), Bands: generic, SpeciesKey: "generic", Now: now})
 	if r.Score != 100 || r.Verdict != VerdictHealthy || r.Confidence != ConfidenceNormal || r.Samples != 168 {
 		t.Errorf("score %d verdict %s confidence %s samples %d", r.Score, r.Verdict, r.Confidence, r.Samples)
 	}
@@ -89,7 +89,7 @@ func TestDryDownForecastSchedulesTheWatering(t *testing.T) {
 	// Watered three days ago to 58%, drying 0.25 points per hour: now about 40%, reaching
 	// the lower end of ideal (30%) in roughly 40 hours, i.e. in two days.
 	samples := hourly(72, constant(23), constant(55), func(h float64) float64 { return 58 - 0.25*h })
-	r := Generate(Input{Samples: samples, Bands: generic, Category: "generic", Now: now})
+	r := Generate(Input{Samples: samples, Bands: generic, Now: now})
 	soil := dim(r, assess.SoilMoisture)
 	if soil.Status != "ideal" || soil.Message.Key != "srv.dx.dim.soil_moisture.ideal_forecast" || soil.Message.Params["days"] != 2 {
 		t.Fatalf("soil dimension = %+v", soil)
@@ -108,14 +108,14 @@ func TestDryDownForecastSchedulesTheWatering(t *testing.T) {
 		}
 		return 59 - 0.25*(h-72)
 	})
-	r = Generate(Input{Samples: watered, Bands: generic, Category: "generic", Now: now})
+	r = Generate(Input{Samples: watered, Bands: generic, Now: now})
 	if days := dim(r, assess.SoilMoisture).Message.Params["days"]; days != 4 {
 		t.Errorf("days until watering after a recent watering = %v, want 4", days)
 	}
 
 	// One day ahead uses the "tomorrow" wording.
 	soon := hourly(48, constant(23), constant(55), func(h float64) float64 { return 46 - 0.25*h })
-	r = Generate(Input{Samples: soon, Bands: generic, Category: "generic", Now: now})
+	r = Generate(Input{Samples: soon, Bands: generic, Now: now})
 	if key := dim(r, assess.SoilMoisture).Message.Key; key != "srv.dx.dim.soil_moisture.ideal_forecast_tomorrow" || keys(r.Tips) != "water_tomorrow" {
 		t.Errorf("tomorrow case: %s / %s", key, keys(r.Tips))
 	}
@@ -129,7 +129,7 @@ func TestProblemsLowerTheScoreAndDriveTheAdvice(t *testing.T) {
 		}
 		return 45
 	})
-	r := Generate(Input{Samples: flooded, Bands: generic, Category: "generic", Now: now})
+	r := Generate(Input{Samples: flooded, Bands: generic, Now: now})
 	soil := dim(r, assess.SoilMoisture)
 	if soil.Status != "critical_high" || *soil.Score > 40 {
 		t.Errorf("flooded soil = %+v (score %d)", soil, *soil.Score)
@@ -142,7 +142,7 @@ func TestProblemsLowerTheScoreAndDriveTheAdvice(t *testing.T) {
 	}
 
 	// Cold, dry air, dry soil: at risk, three tips at most, urgent ones first.
-	bad := Generate(Input{Samples: hourly(48, constant(6), constant(20), constant(8)), Bands: generic, Category: "generic", Now: now})
+	bad := Generate(Input{Samples: hourly(48, constant(6), constant(20), constant(8)), Bands: generic, Now: now})
 	if bad.Verdict != VerdictAtRisk || keys(bad.Tips) != "water_now,move_warmer,mist" {
 		t.Errorf("verdict %s tips %s", bad.Verdict, keys(bad.Tips))
 	}
@@ -171,7 +171,7 @@ func TestTrendSwingAndSucculents(t *testing.T) {
 		Humidity:     assess.Band{Min: 10, IdealMin: 20, IdealMax: 50, Max: 75},
 		SoilMoisture: assess.Band{Min: 3, IdealMin: 10, IdealMax: 35, Max: 60},
 	}
-	r := Generate(Input{Samples: samples, Bands: cactus, SpeciesKey: "cactus", Category: "succulent", Now: now})
+	r := Generate(Input{Samples: samples, Bands: cactus, SpeciesKey: "echeveria_elegans", WaterNeeds: "low", Now: now})
 	if section(r, "seasonal") != "cooling" || !strings.Contains(section(r, "risk"), "swing") || section(r, "fertiliser") != "light" {
 		t.Errorf("seasonal=%s risk=%s fertiliser=%s", section(r, "seasonal"), section(r, "risk"), section(r, "fertiliser"))
 	}
@@ -179,14 +179,14 @@ func TestTrendSwingAndSucculents(t *testing.T) {
 
 func TestSparseDataIsMarkedLowConfidence(t *testing.T) {
 	one := []Sample{{At: now, Temperature: f(23), Humidity: f(55), SoilMoisture: f(45)}}
-	r := Generate(Input{Samples: one, Bands: generic, Category: "generic", Now: now})
+	r := Generate(Input{Samples: one, Bands: generic, Now: now})
 	if r.Confidence != ConfidenceLow || r.Score != 100 || keys(r.Tips) != "keep_going,more_data" {
 		t.Errorf("confidence %s score %d tips %s", r.Confidence, r.Score, keys(r.Tips))
 	}
 
 	// A sensor that sent nothing is "no data", and the score uses what there is.
 	soilOnly := []Sample{{At: now.Add(-time.Hour), SoilMoisture: f(20)}, {At: now, SoilMoisture: f(20)}}
-	r = Generate(Input{Samples: soilOnly, Bands: generic, Category: "generic", Now: now})
+	r = Generate(Input{Samples: soilOnly, Bands: generic, Now: now})
 	if dim(r, assess.Temperature).Status != StatusNoData || dim(r, assess.SoilMoisture).Status != "low" || r.Score != 60 {
 		t.Errorf("soil only: %+v score %d", r.Dimensions, r.Score)
 	}
@@ -195,13 +195,13 @@ func TestSparseDataIsMarkedLowConfidence(t *testing.T) {
 // The stored form must survive a round trip through JSON, and input order must not matter.
 func TestReportIsStableAndSerialisable(t *testing.T) {
 	samples := hourly(72, constant(23), constant(55), func(h float64) float64 { return 58 - 0.25*h })
-	a := Generate(Input{Samples: samples, Bands: generic, Category: "generic", Now: now})
+	a := Generate(Input{Samples: samples, Bands: generic, Now: now})
 
 	reversed := make([]Sample, len(samples))
 	for i, s := range samples {
 		reversed[len(samples)-1-i] = s
 	}
-	b := Generate(Input{Samples: reversed, Bands: generic, Category: "generic", Now: now})
+	b := Generate(Input{Samples: reversed, Bands: generic, Now: now})
 	ja, _ := json.Marshal(a)
 	jb, _ := json.Marshal(b)
 	if string(ja) != string(jb) {

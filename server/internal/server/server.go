@@ -20,6 +20,7 @@ import (
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/home"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/i18n"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/iotingest"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/plant"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/blob"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/clock"
@@ -100,6 +101,9 @@ type App struct {
 	Plants    *plant.Service
 	Telemetry *telemetry.Service
 	Diagnoses *diagnosis.Service
+	// IoT takes in the messages the monitors send through AWS IoT (queue worker, and in
+	// developer builds an endpoint that stands in for the queue).
+	IoT *iotingest.Service
 
 	authenticator *auth.Authenticator
 }
@@ -113,6 +117,7 @@ func New(d Deps) (*App, error) {
 	app.Plants = &plant.Service{DB: d.DB, Clock: d.Clock, Catalog: d.Catalog}
 	app.Devices = &device.Service{DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Catalog: d.Catalog, Limiter: limiter, Log: d.Log}
 	app.Telemetry = &telemetry.Service{DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Devices: app.Devices, Log: d.Log}
+	app.IoT = &iotingest.Service{DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Devices: app.Devices, Telemetry: app.Telemetry, Log: d.Log}
 	app.Diagnoses = &diagnosis.Service{
 		DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Catalog: d.Catalog,
 		Plants: app.Plants, Devices: app.Devices, Telemetry: app.Telemetry, Log: d.Log,

@@ -12,7 +12,7 @@ TEST_DATABASE_URL ?= $(PG_ADMIN_URL)
 OAPI_CODEGEN := go run github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@v2.8.2
 SQLC         := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
-.PHONY: help up down db-reset gen gen-go gen-web gen-check migrate seed run sweep test test-int e2e qa web web-install web-check i18n-export
+.PHONY: help up down db-reset gen gen-go gen-web gen-check migrate seed run sweep test test-int e2e qa web web-install web-check i18n-export species-import
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -62,6 +62,14 @@ e2e: ## Black-box flows against a freshly built server and database
 
 qa: ## Full gate: format, build, vet, staticcheck, tests, govulncheck, generated code
 	TEST_DATABASE_URL='$(TEST_DATABASE_URL)' server/scripts/qa.sh
+
+# The older plantie system, where the product's plant data lives (a sibling checkout).
+PLANTIE ?= ../plantie
+
+species-import: ## Rebuild seed/species.json from the plantie repository (PLANTIE=../plantie)
+	cd server && go run ./cmd/speciesimport \
+		-bands $(abspath $(PLANTIE))/server/data/modeling_bands.json \
+		-catalog $(abspath $(PLANTIE))/doc/PLANT-OPTIMAL-ENVIRONMENTS.md -out seed/species.json
 
 i18n-export: ## Re-extract seed/i18n/*.json from the saved prototype page
 	cd server && go run ./cmd/i18nexport -in ../doc/prototype/plantemoji-prototype.html -out seed/i18n

@@ -2,11 +2,13 @@ package server_test
 
 import (
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/assess"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/server"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/testkit"
@@ -53,7 +55,7 @@ func TestBindAwardsPointsOnceAndShowsHome(t *testing.T) {
 	}
 
 	// The first reading shows up with a status.
-	res := c.Upload(bind.Device.Id, testkit.R(app.Clock.Now(), 24.1, 45, 38))
+	res := c.Upload(bind.Device.Id, testkit.R(app.Clock.Now(), 24.1, 60, 38))
 	if res.Accepted != 1 || res.Desired.ReportIntervalMin != 10 {
 		t.Errorf("upload = %+v", res)
 	}
@@ -220,7 +222,7 @@ func TestUnbindHidesDataAndRebindRestoresIt(t *testing.T) {
 	c, bind, dev := app.Owner()
 	plantPath := "/plants/" + bind.Plant.Id.String()
 	c.Do(http.MethodPatch, "/devices/"+bind.Device.Id.String(), map[string]any{"name": "Balcony", "report_interval_min": 60}).OK(200)
-	c.Do(http.MethodPatch, plantPath, map[string]any{"name": "Cactus Green", "species_key": "cactus"}).OK(200)
+	c.Do(http.MethodPatch, plantPath, map[string]any{"name": "Cactus Green", "species_key": "echeveria_elegans"}).OK(200)
 
 	c.Do(http.MethodDelete, "/devices/"+bind.Device.Id.String(), nil).OK(204)
 
@@ -245,7 +247,7 @@ func TestUnbindHidesDataAndRebindRestoresIt(t *testing.T) {
 	app.Clock.Advance(10 * 24 * time.Hour)
 	c.Refresh()
 	again := c.Bind(dev)
-	if again.Plant.Id != bind.Plant.Id || again.Plant.Name != "Cactus Green" || again.Plant.SpeciesKey != "cactus" {
+	if again.Plant.Id != bind.Plant.Id || again.Plant.Name != "Cactus Green" || again.Plant.SpeciesKey != "echeveria_elegans" {
 		t.Errorf("restored plant = %+v", again.Plant)
 	}
 	if again.Device.Name != "Balcony" || again.Device.ReportIntervalMin != 60 || again.PointsAwarded != 0 {
@@ -294,27 +296,15 @@ func TestUnbindWithoutRetentionDeletesImmediately(t *testing.T) {
 
 func TestPlantProfileAndSpecies(t *testing.T) {
 	app := testkit.NewApp(t)
-	c, bind, _ := app.Owner()
+	c, bind, _ := app.Owner() // the device has reported 23 °C, 55 % air humidity, 45 % soil
 	path := "/plants/" + bind.Plant.Id.String()
-
-	var species apigen.SpeciesList
-	c.Do(http.MethodGet, "/species", nil).OK(200).Into(&species)
-	if len(species.Items) != 18 || species.Items[0].Key != "generic" {
-		t.Fatalf("species: %d items, first %q", len(species.Items), species.Items[0].Key)
-	}
-	c.Lang = "de"
-	c.Do(http.MethodGet, "/species?q=kakt", nil).OK(200).Into(&species)
-	if len(species.Items) != 1 || species.Items[0].Name != "Kaktus" || species.Items[0].SoilMoisturePct.IdealMax != 35 {
-		t.Errorf("German search for kakt: %+v", species.Items)
-	}
-	c.Lang = "en"
 
 	var p apigen.Plant
 	c.Do(http.MethodPatch, path, map[string]any{
-		"name": "Cactus Green", "location": "Living Room", "species_key": "cactus",
+		"name": "Ferdinand", "location": "Living Room", "species_key": "nephrolepis_exaltata",
 		"watering_reminder_time": "07:30",
 	}).OK(200).Into(&p)
-	if p.Name != "Cactus Green" || *p.Location != "Living Room" || p.SpeciesName != "Cactus" || p.WateringReminder.TimeLocal != "07:30" {
+	if p.Name != "Ferdinand" || *p.Location != "Living Room" || p.SpeciesName != "Boston Fern" || p.WateringReminder.TimeLocal != "07:30" {
 		t.Errorf("plant = %+v", p)
 	}
 	if p.DeviceId == nil || *p.DeviceId != bind.Device.Id {
@@ -330,15 +320,130 @@ func TestPlantProfileAndSpecies(t *testing.T) {
 	c.Do(http.MethodPatch, path, map[string]any{"species_key": "triffid"}).Fails(422, "invalid_request")
 	c.Do(http.MethodPatch, path, map[string]any{"watering_reminder_time": "25:00"}).Fails(422, "invalid_request")
 
-	// The species changes how the same reading is judged: 45% soil is ideal for a generic
-	// plant and too wet for a cactus.
+	// The plant type changes how the same reading is judged. 55 % air humidity at 23 °C is
+	// comfortable for an unknown plant and far too dry for a Boston fern, whose range (from
+	// plantie: 0.3 / 0.5 / 0.9 / 1.2 kPa of vapour pressure deficit) is worked out for the
+	// temperature of the reading.
+	want := assess.HumidityBandFromVPD(assess.Band{Min: 0.3, IdealMin: 0.5, IdealMax: 0.9, Max: 1.2}, 23)
 	home := c.Home()
 	for _, m := range home.Metrics {
-		if m.Key == "soil_moisture" && (m.Level != "high" || m.Label != "Wet" || m.Range.IdealMax != 35) {
-			t.Errorf("soil metric for a cactus = %+v", m)
+		switch m.Key {
+		case "humidity":
+			if m.Level != "critical_low" || m.Range.Min != want.Min || m.Range.IdealMin != want.IdealMin || m.Range.IdealMax != want.IdealMax || m.Range.Max != want.Max {
+				t.Errorf("humidity for a Boston fern = %+v, want critical_low in %+v", m, want)
+			}
+		case "soil_moisture":
+			if m.Level != "ideal" || m.Range.IdealMin != 30 || m.Range.IdealMax != 60 {
+				t.Errorf("soil for a Boston fern = %+v", m)
+			}
 		}
 	}
-	if home.Mood.Code != "drowned" || home.Mood.Severity != "warning" {
-		t.Errorf("mood for a cactus at 45%% soil = %+v", home.Mood)
+	if home.Mood.Code != "dry" || home.Mood.Severity != "critical" {
+		t.Errorf("mood for a Boston fern at 55 %% air humidity = %+v", home.Mood)
 	}
+	c.Do(http.MethodPatch, path, map[string]any{"species_key": "generic"}).OK(200)
+	if generic := c.Home(); generic.Mood.Severity != "ok" {
+		t.Errorf("the same reading for an unknown plant = %+v", generic.Mood)
+	}
+}
+
+// The plant types are plantie's catalogue: about 1,100 species and genera, searched by
+// name rather than listed in one go.
+func TestPlantTypesAreSearchedPageByPage(t *testing.T) {
+	app := testkit.NewApp(t)
+	c := app.Client()
+	c.SignIn("")
+	list := func(query string) apigen.SpeciesPage {
+		t.Helper()
+		var page apigen.SpeciesPage
+		c.Do(http.MethodGet, "/species"+query, nil).OK(200).Into(&page)
+		return page
+	}
+	keys := func(page apigen.SpeciesPage) []string {
+		out := make([]string, len(page.Items))
+		for i, s := range page.Items {
+			out[i] = s.Key
+		}
+		return out
+	}
+
+	// Without a search text: the generic type first, then by Latin name, 30 at a time.
+	first := list("")
+	if len(first.Items) != 30 || first.Items[0].Key != "generic" || first.Items[0].Rank != "generic" || first.NextCursor == nil {
+		t.Fatalf("first page: %d items, first %q", len(first.Items), first.Items[0].Key)
+	}
+	seen := map[string]bool{}
+	pages := 0
+	for page, query := first, ""; ; page = list(query) {
+		pages++
+		for _, s := range page.Items {
+			if seen[s.Key] {
+				t.Fatalf("%q came twice", s.Key)
+			}
+			seen[s.Key] = true
+			b := s.TemperatureC
+			if s.Name == "" || !(b.Min < b.IdealMin && b.IdealMin < b.IdealMax && b.IdealMax < b.Max) {
+				t.Fatalf("plant type %+v", s)
+			}
+		}
+		if page.NextCursor == nil {
+			break
+		}
+		query = "?limit=100&cursor=" + *page.NextCursor
+	}
+	if len(seen) < 1000 || pages < 10 {
+		t.Errorf("%d plant types in %d pages", len(seen), pages)
+	}
+
+	// By English common name, by Latin name, and with the names that start with the text first.
+	swiss := list("?q=swiss+cheese")
+	if len(swiss.Items) == 0 || swiss.Items[0].Key != "monstera_deliciosa" || *swiss.Items[0].LatinName != "Monstera deliciosa" ||
+		*swiss.Items[0].Genus != "Monstera" || swiss.Items[0].Rank != "species" || swiss.Items[0].WaterNeeds != "medium" {
+		t.Errorf("search for swiss cheese: %v", keys(swiss))
+	}
+	if latin := list("?q=ZAMIOCULCAS"); len(latin.Items) != 1 || latin.Items[0].Key != "zamioculcas_zamiifolia" {
+		t.Errorf("search by Latin name: %v", keys(latin))
+	}
+	if ferns := list("?q=fern&limit=5"); len(ferns.Items) != 5 || ferns.NextCursor == nil {
+		t.Errorf("search for fern: %v", keys(ferns))
+	}
+	if aloe := list("?q=aloe"); len(aloe.Items) == 0 || aloe.Items[0].Key != "aloe" || aloe.Items[0].Rank != "genus" {
+		t.Errorf("search for aloe should start with the genus: %v", keys(aloe))
+	}
+
+	// By the name in the request's language, where a translation exists; otherwise the
+	// English common name is what is shown.
+	c.Lang = "de"
+	if de := list("?q=geldb"); len(de.Items) != 1 || de.Items[0].Key != "crassula" || de.Items[0].Name != "Geldbaum" || *de.Items[0].CommonName != "Jade Plant" {
+		t.Errorf("German search for Geldbaum: %+v", de.Items)
+	}
+	if de := list("?q=flamingo"); len(de.Items) == 0 || de.Items[0].Name != "Flamingo Flower" {
+		t.Errorf("a type without a German name: %+v", de.Items)
+	}
+	c.Lang = "zh"
+	if zh := list("?q=" + url.QueryEscape("龟背竹")); len(zh.Items) != 1 || zh.Items[0].Key != "monstera_deliciosa" || zh.Items[0].Name != "龟背竹" {
+		t.Errorf("Chinese search: %+v", zh.Items)
+	}
+	c.Lang = "en"
+
+	// What the user types is text, not a pattern.
+	for _, q := range []string{"%25", "_", "%5C"} {
+		if page := list("?q=" + q); len(page.Items) != 0 {
+			t.Errorf("q=%s matched %d plant types", q, len(page.Items))
+		}
+	}
+	// One type by its key.
+	var one apigen.Species
+	c.Do(http.MethodGet, "/species/monstera_deliciosa", nil).OK(200).Into(&one)
+	if one.Name != "Swiss Cheese Plant" || one.TemperatureC.IdealMin != 21 || one.TemperatureC.IdealMax != 29 || one.HumidityPct.IdealMin != 65 ||
+		one.SoilMoisturePct.IdealMin != 30 || *one.Confidence != "high" {
+		t.Errorf("monstera = %+v", one)
+	}
+	c.Do(http.MethodGet, "/species/triffid", nil).Fails(404, "not_found")
+	c.Do(http.MethodGet, "/species/Monstera%20deliciosa", nil).Fails(422, "invalid_request")
+
+	if none := list("?q=triffid"); len(none.Items) != 0 || none.NextCursor != nil {
+		t.Errorf("unknown plant: %+v", none)
+	}
+	c.Do(http.MethodGet, "/species?cursor=!!!", nil).Fails(422, "invalid_request")
 }

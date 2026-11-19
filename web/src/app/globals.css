@@ -946,3 +946,23 @@ body {
     opacity: 0;
   }
 }
+
+/* One result in the plant-type search of the plant editor. */
+.species-option {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+.species-option:hover,
+.species-option:focus-visible {
+  background: rgba(132, 204, 22, 0.14);
+}
+.species-option i {
+  font-size: 12px;
+}

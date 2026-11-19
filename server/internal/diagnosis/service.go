@@ -111,7 +111,7 @@ func (s *Service) Create(ctx context.Context, user *httpx.Principal, plantID uui
 		samples = append(samples, Sample{At: r.MeasuredAt, Temperature: r.TemperatureC, Humidity: r.HumidityPct, SoilMoisture: r.SoilMoisturePct})
 	}
 	report := Generate(Input{
-		Samples: samples, Bands: plant.Bands(species), SpeciesKey: species.Key, Category: species.Category, Now: now, Location: loc,
+		Samples: samples, Bands: plant.Bands(species), SpeciesKey: species.Key, WaterNeeds: species.WaterNeeds, Now: now, Location: loc,
 	})
 	raw, err := json.Marshal(report)
 	if err != nil {

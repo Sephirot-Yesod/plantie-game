@@ -25,7 +25,7 @@ func TestIngestJudgesEachReadingAndIsIdempotent(t *testing.T) {
 		testkit.R(now, 23, 51, 39),                                      // 1 ok
 		testkit.R(now.Add(6*time.Minute), 23, 51, 39),                   // 2 in the future (tolerance 5 min)
 		testkit.R(now.Add(-31*24*time.Hour), 23, 51, 39),                // 3 older than 30 days
-		testkit.R(now.Add(-25*time.Minute), 23, 51, 39),                 // 4 before the bind
+		testkit.R(now.Add(-45*time.Minute), 23, 51, 39),                 // 4 well before the bind (more than the ten minutes that are kept)
 		{"measured_at": now.Add(-5 * time.Minute).Format(time.RFC3339)}, // 5 no values
 		testkit.R(now.Add(-4*time.Minute), 140, 51, 39),                 // 6 impossible temperature
 		testkit.R(now.Add(-3*time.Minute), 23, 101, 39),                 // 7 impossible humidity
@@ -298,7 +298,10 @@ func TestMissingPartitionIsCreatedOnDemand(t *testing.T) {
 
 func TestEmojiStatusFollowsTheReadings(t *testing.T) {
 	app := testkit.NewApp(t)
-	c, bind, _ := app.Owner() // generic plant: temperature 10/18/28/35, humidity 25/40/70/90, soil 15/30/60/85
+	// An unidentified plant, with plantie's generic profile: temperature 5/15/32/38 °C, air
+	// by vapour pressure deficit 0.25/0.4/1.4/2.2 kPa (so the humidity that counts as dry
+	// depends on the temperature), soil 15/30/60/80 %.
+	c, bind, _ := app.Owner()
 
 	cases := []struct {
 		name               string
@@ -310,7 +313,7 @@ func TestEmojiStatusFollowsTheReadings(t *testing.T) {
 		{"dry soil", 23, 55, 22, "thirsty", "warning", "low", "Dry · water soon"},
 		{"very dry soil", 23, 55, 8, "thirsty", "critical", "critical_low", "Very dry · water now"},
 		{"overwatered", 23, 55, 92, "drowned", "critical", "critical_high", "Waterlogged"},
-		{"heat", 37, 55, 45, "hot", "critical", "ideal", "Good"},
+		{"heat", 40, 85, 45, "hot", "critical", "ideal", "Good"},
 		{"cool", 14, 55, 45, "cold", "warning", "ideal", "Good"},
 		{"frost", 4, 55, 45, "frozen", "critical", "ideal", "Good"},
 		{"dry air", 23, 30, 45, "dry", "warning", "ideal", "Good"},
@@ -318,7 +321,9 @@ func TestEmojiStatusFollowsTheReadings(t *testing.T) {
 		// Several problems: the critical one wins over a warning.
 		{"cool and waterlogged", 14, 55, 92, "drowned", "critical", "critical_high", "Waterlogged"},
 		// Same severity: temperature before soil before air.
-		{"cool, dry soil, dry air", 14, 30, 22, "cold", "warning", "low", "Dry · water soon"},
+		{"cool, dry soil, dry air", 14, 10, 22, "cold", "warning", "low", "Dry · water soon"},
+		// The same 30 % humidity that is dry at 23 °C is comfortable in a cool room.
+		{"30 % in a cool room", 16, 30, 45, "happy", "ok", "ideal", "Good"},
 	}
 	for _, tc := range cases {
 		app.Clock.Advance(10 * time.Minute)

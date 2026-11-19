@@ -9,7 +9,10 @@ simulator (`web/`) used to test it without hardware. The PRD is
 `~/Documents/Codex/2026-11-19/can/outputs/plantemoji-requirements-en.md`; the interactive
 prototype it refers to is saved at `doc/prototype/plantemoji-prototype.html`. The sibling
 repos `../plantie` (the existing Python system) and `../plantie-go` (the team's Go
-conventions) are references, not dependencies.
+conventions) are references, not dependencies. Two things are taken from plantie on the
+owner's decision: the hardware (same device protocol through AWS IoT, bound by id; see
+`doc/PROTOCOL.device.md` and `server/internal/iotingest`) and the plant types
+(`server/seed/species.json`, regenerated with `make species-import`).
 
 Read `doc/ARCHITECTURE.md` before structural changes and `doc/API.md` before API changes.
 
@@ -23,6 +26,7 @@ make migrate seed  # schema + translations + plant types
 make run           # API with developer tools on :8400
 make web           # simulator on :3400 (make web-install once)
 make gen           # regenerate internal/apigen, internal/db, web types
+make species-import  # rebuild seed/species.json from ../plantie (then make seed)
 make test-int      # all Go tests against the local Postgres
 make e2e           # acceptance journeys against a freshly built binary and database
 make qa            # the full gate; run it before saying work is done

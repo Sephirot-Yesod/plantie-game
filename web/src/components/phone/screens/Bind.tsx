@@ -1,8 +1,10 @@
 "use client";
 
-// Binding (PRD FR-1): verify the account with a code if nobody is signed in yet, then
-// claim the device. The serial and the claim code are what the real app reads from the
-// monitor over Bluetooth in pairing mode; here they come from the Device Lab.
+// Binding (PRD FR-1): verify the account with a code if nobody is signed in yet, then bind
+// the device. The monitors are plantie's hardware: the app learns a unit's id while it sets
+// the unit up over Bluetooth, the unit joins Wi-Fi and reports to the cloud, and then the
+// app binds it by that id. Here the id comes from the Device Lab, and "joining Wi-Fi" is
+// the Lab device sending its start-up message.
 
 import { useState } from "react";
 
@@ -10,7 +12,7 @@ import { completeSignIn, syncData } from "@/lib/actions";
 import { api, unwrap } from "@/lib/api/client";
 import type { BindResult } from "@/lib/api/types";
 import { useT } from "@/lib/i18n";
-import { findDevice, signalLevel, syncRemote } from "@/lib/lab";
+import { findDevice, powerOn, signalLevel, syncRemote } from "@/lib/lab";
 import { nav, sessionStore } from "@/lib/state";
 import { useStore } from "@/lib/store";
 
@@ -34,6 +36,9 @@ export function Bind({ serial }: { serial: string }) {
         const signedIn = await flow.verify();
         await completeSignIn(signedIn);
       }
+      // The unit reports in; only one that has done so lately can be bound.
+      await powerOn(device.serial);
+      // (The claim code is ignored unless the server runs with DEVICE_BIND_PROOF=claim_code.)
       const result: BindResult = await unwrap(api.POST("/devices", { body: { serial: device.serial, claim_code: device.claim_code } }));
       await syncData();
       void syncRemote();

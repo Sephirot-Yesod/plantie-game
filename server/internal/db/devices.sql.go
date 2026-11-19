@@ -117,10 +117,11 @@ func (q *Queries) CreateBinding(ctx context.Context, arg CreateBindingParams) (D
 
 const createDevice = `-- name: CreateDevice :one
 
-INSERT INTO devices (id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, is_virtual, created_at, updated_at)
+INSERT INTO devices (id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, is_virtual,
+                     last_contact_at, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
-        $8, $9::timestamptz, $9::timestamptz)
-RETURNING id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at
+        $8, $9::timestamptz, $9::timestamptz, $9::timestamptz)
+RETURNING id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at, last_contact_at
 `
 
 type CreateDeviceParams struct {
@@ -136,6 +137,7 @@ type CreateDeviceParams struct {
 }
 
 // Devices --------------------------------------------------------------------------------
+// A device made by the developer tools counts as switched on from this moment.
 func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) (Device, error) {
 	row := q.db.QueryRow(ctx, createDevice,
 		arg.ID,
@@ -164,6 +166,7 @@ func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) (Dev
 		&i.IsVirtual,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastContactAt,
 	)
 	return i, err
 }
@@ -312,7 +315,7 @@ func (q *Queries) GetActiveBindingForDevice(ctx context.Context, deviceID uuid.U
 }
 
 const getBoundDevice = `-- name: GetBoundDevice :one
-SELECT d.id, d.serial, d.model, d.ble_name, d.claim_hash, d.ingest_key_hash, d.firmware_version, d.battery_pct, d.rssi_dbm, d.reported_interval_min, d.last_seen_at, d.is_virtual, d.created_at, d.updated_at, b.id, b.device_id, b.user_id, b.plant_id, b.name, b.report_interval_min, b.bound_at, b.unbound_at, b.unbind_reason
+SELECT d.id, d.serial, d.model, d.ble_name, d.claim_hash, d.ingest_key_hash, d.firmware_version, d.battery_pct, d.rssi_dbm, d.reported_interval_min, d.last_seen_at, d.is_virtual, d.created_at, d.updated_at, d.last_contact_at, b.id, b.device_id, b.user_id, b.plant_id, b.name, b.report_interval_min, b.bound_at, b.unbound_at, b.unbind_reason
 FROM device_bindings b
 JOIN devices d ON d.id = b.device_id
 WHERE b.user_id = $1 AND b.device_id = $2 AND b.unbound_at IS NULL
@@ -346,6 +349,7 @@ func (q *Queries) GetBoundDevice(ctx context.Context, arg GetBoundDeviceParams) 
 		&i.Device.IsVirtual,
 		&i.Device.CreatedAt,
 		&i.Device.UpdatedAt,
+		&i.Device.LastContactAt,
 		&i.DeviceBinding.ID,
 		&i.DeviceBinding.DeviceID,
 		&i.DeviceBinding.UserID,
@@ -360,7 +364,7 @@ func (q *Queries) GetBoundDevice(ctx context.Context, arg GetBoundDeviceParams) 
 }
 
 const getBoundDeviceForPlant = `-- name: GetBoundDeviceForPlant :one
-SELECT d.id, d.serial, d.model, d.ble_name, d.claim_hash, d.ingest_key_hash, d.firmware_version, d.battery_pct, d.rssi_dbm, d.reported_interval_min, d.last_seen_at, d.is_virtual, d.created_at, d.updated_at, b.id, b.device_id, b.user_id, b.plant_id, b.name, b.report_interval_min, b.bound_at, b.unbound_at, b.unbind_reason
+SELECT d.id, d.serial, d.model, d.ble_name, d.claim_hash, d.ingest_key_hash, d.firmware_version, d.battery_pct, d.rssi_dbm, d.reported_interval_min, d.last_seen_at, d.is_virtual, d.created_at, d.updated_at, d.last_contact_at, b.id, b.device_id, b.user_id, b.plant_id, b.name, b.report_interval_min, b.bound_at, b.unbound_at, b.unbind_reason
 FROM device_bindings b
 JOIN devices d ON d.id = b.device_id
 WHERE b.plant_id = $1 AND b.unbound_at IS NULL
@@ -389,6 +393,7 @@ func (q *Queries) GetBoundDeviceForPlant(ctx context.Context, plantID uuid.UUID)
 		&i.Device.IsVirtual,
 		&i.Device.CreatedAt,
 		&i.Device.UpdatedAt,
+		&i.Device.LastContactAt,
 		&i.DeviceBinding.ID,
 		&i.DeviceBinding.DeviceID,
 		&i.DeviceBinding.UserID,
@@ -403,7 +408,7 @@ func (q *Queries) GetBoundDeviceForPlant(ctx context.Context, plantID uuid.UUID)
 }
 
 const getDeviceBySerial = `-- name: GetDeviceBySerial :one
-SELECT id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at FROM devices WHERE serial = $1
+SELECT id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at, last_contact_at FROM devices WHERE serial = $1
 `
 
 func (q *Queries) GetDeviceBySerial(ctx context.Context, serial string) (Device, error) {
@@ -424,6 +429,7 @@ func (q *Queries) GetDeviceBySerial(ctx context.Context, serial string) (Device,
 		&i.IsVirtual,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastContactAt,
 	)
 	return i, err
 }
@@ -480,7 +486,7 @@ func (q *Queries) GetPlantForUser(ctx context.Context, arg GetPlantForUserParams
 }
 
 const getSpecies = `-- name: GetSpecies :one
-SELECT key, latin_name, category, temp_min, temp_ideal_min, temp_ideal_max, temp_max, rh_min, rh_ideal_min, rh_ideal_max, rh_max, soil_min, soil_ideal_min, soil_ideal_max, soil_max, source, enabled, sort_order, updated_at FROM plant_species WHERE key = $1
+SELECT key, latin_name, temp_min, temp_ideal_min, temp_ideal_max, temp_max, rh_min, rh_ideal_min, rh_ideal_max, rh_max, soil_min, soil_ideal_min, soil_ideal_max, soil_max, source, enabled, sort_order, updated_at, rank, genus, common_name, water_needs, confidence, vpd_min, vpd_ideal_min, vpd_ideal_max, vpd_max FROM plant_species WHERE key = $1
 `
 
 func (q *Queries) GetSpecies(ctx context.Context, key string) (PlantSpecies, error) {
@@ -489,7 +495,6 @@ func (q *Queries) GetSpecies(ctx context.Context, key string) (PlantSpecies, err
 	err := row.Scan(
 		&i.Key,
 		&i.LatinName,
-		&i.Category,
 		&i.TempMin,
 		&i.TempIdealMin,
 		&i.TempIdealMax,
@@ -506,8 +511,36 @@ func (q *Queries) GetSpecies(ctx context.Context, key string) (PlantSpecies, err
 		&i.Enabled,
 		&i.SortOrder,
 		&i.UpdatedAt,
+		&i.Rank,
+		&i.Genus,
+		&i.CommonName,
+		&i.WaterNeeds,
+		&i.Confidence,
+		&i.VpdMin,
+		&i.VpdIdealMin,
+		&i.VpdIdealMax,
+		&i.VpdMax,
 	)
 	return i, err
+}
+
+const lastUnbindOfDevice = `-- name: LastUnbindOfDevice :one
+SELECT unbound_at FROM device_bindings
+WHERE device_id = $1 AND id <> $2 AND unbound_at IS NOT NULL
+ORDER BY unbound_at DESC LIMIT 1
+`
+
+type LastUnbindOfDeviceParams struct {
+	DeviceID  uuid.UUID
+	BindingID uuid.UUID
+}
+
+// When the device last stopped belonging to someone (other than through the given binding).
+func (q *Queries) LastUnbindOfDevice(ctx context.Context, arg LastUnbindOfDeviceParams) (*time.Time, error) {
+	row := q.db.QueryRow(ctx, lastUnbindOfDevice, arg.DeviceID, arg.BindingID)
+	var unbound_at *time.Time
+	err := row.Scan(&unbound_at)
+	return unbound_at, err
 }
 
 const listActiveBindingsForUserForUpdate = `-- name: ListActiveBindingsForUserForUpdate :many
@@ -545,7 +578,7 @@ func (q *Queries) ListActiveBindingsForUserForUpdate(ctx context.Context, userID
 }
 
 const listBoundDevices = `-- name: ListBoundDevices :many
-SELECT d.id, d.serial, d.model, d.ble_name, d.claim_hash, d.ingest_key_hash, d.firmware_version, d.battery_pct, d.rssi_dbm, d.reported_interval_min, d.last_seen_at, d.is_virtual, d.created_at, d.updated_at, b.id, b.device_id, b.user_id, b.plant_id, b.name, b.report_interval_min, b.bound_at, b.unbound_at, b.unbind_reason
+SELECT d.id, d.serial, d.model, d.ble_name, d.claim_hash, d.ingest_key_hash, d.firmware_version, d.battery_pct, d.rssi_dbm, d.reported_interval_min, d.last_seen_at, d.is_virtual, d.created_at, d.updated_at, d.last_contact_at, b.id, b.device_id, b.user_id, b.plant_id, b.name, b.report_interval_min, b.bound_at, b.unbound_at, b.unbind_reason
 FROM device_bindings b
 JOIN devices d ON d.id = b.device_id
 WHERE b.user_id = $1 AND b.unbound_at IS NULL
@@ -581,6 +614,7 @@ func (q *Queries) ListBoundDevices(ctx context.Context, userID uuid.UUID) ([]Lis
 			&i.Device.IsVirtual,
 			&i.Device.CreatedAt,
 			&i.Device.UpdatedAt,
+			&i.Device.LastContactAt,
 			&i.DeviceBinding.ID,
 			&i.DeviceBinding.DeviceID,
 			&i.DeviceBinding.UserID,
@@ -685,39 +719,34 @@ func (q *Queries) ListPlantsForUser(ctx context.Context, userID uuid.UUID) ([]Pl
 	return items, nil
 }
 
-const listSpecies = `-- name: ListSpecies :many
-SELECT key, latin_name, category, temp_min, temp_ideal_min, temp_ideal_max, temp_max, rh_min, rh_ideal_min, rh_ideal_max, rh_max, soil_min, soil_ideal_min, soil_ideal_max, soil_max, source, enabled, sort_order, updated_at FROM plant_species WHERE enabled ORDER BY sort_order, key
+const listSpeciesNames = `-- name: ListSpeciesNames :many
+SELECT key, rank, latin_name, genus, common_name FROM plant_species WHERE enabled ORDER BY sort_order, key
 `
 
-func (q *Queries) ListSpecies(ctx context.Context) ([]PlantSpecies, error) {
-	rows, err := q.db.Query(ctx, listSpecies)
+type ListSpeciesNamesRow struct {
+	Key        string
+	Rank       string
+	LatinName  *string
+	Genus      *string
+	CommonName *string
+}
+
+// What is needed to name a plant type and to search by name; small enough to keep in memory.
+func (q *Queries) ListSpeciesNames(ctx context.Context) ([]ListSpeciesNamesRow, error) {
+	rows, err := q.db.Query(ctx, listSpeciesNames)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []PlantSpecies{}
+	items := []ListSpeciesNamesRow{}
 	for rows.Next() {
-		var i PlantSpecies
+		var i ListSpeciesNamesRow
 		if err := rows.Scan(
 			&i.Key,
+			&i.Rank,
 			&i.LatinName,
-			&i.Category,
-			&i.TempMin,
-			&i.TempIdealMin,
-			&i.TempIdealMax,
-			&i.TempMax,
-			&i.RhMin,
-			&i.RhIdealMin,
-			&i.RhIdealMax,
-			&i.RhMax,
-			&i.SoilMin,
-			&i.SoilIdealMin,
-			&i.SoilIdealMax,
-			&i.SoilMax,
-			&i.Source,
-			&i.Enabled,
-			&i.SortOrder,
-			&i.UpdatedAt,
+			&i.Genus,
+			&i.CommonName,
 		); err != nil {
 			return nil, err
 		}
@@ -758,7 +787,7 @@ func (q *Queries) LockActiveBindingForUser(ctx context.Context, arg LockActiveBi
 }
 
 const lockDevice = `-- name: LockDevice :one
-SELECT id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at FROM devices WHERE id = $1 FOR UPDATE
+SELECT id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at, last_contact_at FROM devices WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockDevice(ctx context.Context, id uuid.UUID) (Device, error) {
@@ -779,12 +808,13 @@ func (q *Queries) LockDevice(ctx context.Context, id uuid.UUID) (Device, error) 
 		&i.IsVirtual,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastContactAt,
 	)
 	return i, err
 }
 
 const lockDeviceBySerial = `-- name: LockDeviceBySerial :one
-SELECT id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at FROM devices WHERE serial = $1 FOR UPDATE
+SELECT id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at, last_contact_at FROM devices WHERE serial = $1 FOR UPDATE
 `
 
 // Serialises everything that changes who a device belongs to.
@@ -806,6 +836,7 @@ func (q *Queries) LockDeviceBySerial(ctx context.Context, serial string) (Device
 		&i.IsVirtual,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LastContactAt,
 	)
 	return i, err
 }
@@ -853,6 +884,135 @@ func (q *Queries) RestorePlant(ctx context.Context, arg RestorePlantParams) (Pla
 		&i.PurgeAfter,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const searchSpecies = `-- name: SearchSpecies :many
+SELECT key, latin_name, temp_min, temp_ideal_min, temp_ideal_max, temp_max, rh_min, rh_ideal_min, rh_ideal_max, rh_max, soil_min, soil_ideal_min, soil_ideal_max, soil_max, source, enabled, sort_order, updated_at, rank, genus, common_name, water_needs, confidence, vpd_min, vpd_ideal_min, vpd_ideal_max, vpd_max FROM plant_species
+WHERE enabled
+  AND ($1::text = ''
+       OR key = ANY($2::text[])
+       OR latin_name ILIKE $1::text OR common_name ILIKE $1::text)
+ORDER BY CASE WHEN $1::text = '' THEN 0
+              WHEN latin_name ILIKE $3::text OR common_name ILIKE $3::text OR key = ANY($2::text[]) THEN 0
+              ELSE 1 END,
+         sort_order, key
+LIMIT $5::int OFFSET $4::int
+`
+
+type SearchSpeciesParams struct {
+	Pattern    string
+	Keys       []string
+	Prefix     string
+	PageOffset int32
+	PageLimit  int32
+}
+
+// One page of plant types for the picker. Without a search text everything is listed (the
+// generic type first, then by Latin name). With one, @pattern and @prefix are LIKE
+// patterns the caller has escaped, and @keys are types whose translated name matched;
+// names that start with the text come before names that merely contain it.
+func (q *Queries) SearchSpecies(ctx context.Context, arg SearchSpeciesParams) ([]PlantSpecies, error) {
+	rows, err := q.db.Query(ctx, searchSpecies,
+		arg.Pattern,
+		arg.Keys,
+		arg.Prefix,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PlantSpecies{}
+	for rows.Next() {
+		var i PlantSpecies
+		if err := rows.Scan(
+			&i.Key,
+			&i.LatinName,
+			&i.TempMin,
+			&i.TempIdealMin,
+			&i.TempIdealMax,
+			&i.TempMax,
+			&i.RhMin,
+			&i.RhIdealMin,
+			&i.RhIdealMax,
+			&i.RhMax,
+			&i.SoilMin,
+			&i.SoilIdealMin,
+			&i.SoilIdealMax,
+			&i.SoilMax,
+			&i.Source,
+			&i.Enabled,
+			&i.SortOrder,
+			&i.UpdatedAt,
+			&i.Rank,
+			&i.Genus,
+			&i.CommonName,
+			&i.WaterNeeds,
+			&i.Confidence,
+			&i.VpdMin,
+			&i.VpdIdealMin,
+			&i.VpdIdealMax,
+			&i.VpdMax,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const touchDeviceContact = `-- name: TouchDeviceContact :one
+INSERT INTO devices (id, serial, model, is_virtual, last_contact_at, created_at, updated_at)
+VALUES ($1, $2, $3, false, $4::timestamptz, $4::timestamptz, $4::timestamptz)
+ON CONFLICT (serial) DO UPDATE
+    SET last_contact_at = EXCLUDED.last_contact_at, updated_at = EXCLUDED.updated_at,
+        -- what the device says it is (its hardware version), when it says so
+        model = COALESCE($5, devices.model)
+RETURNING id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, battery_pct, rssi_dbm, reported_interval_min, last_seen_at, is_virtual, created_at, updated_at, last_contact_at
+`
+
+type TouchDeviceContactParams struct {
+	ID            uuid.UUID
+	Serial        string
+	Model         string
+	Now           time.Time
+	ReportedModel *string
+}
+
+// A valid message arrived from the device itself. The first one registers the device: only
+// a monitor provisioned in AWS IoT can publish on its own topic, so its existence is proof
+// enough (plantie registers devices the same way).
+func (q *Queries) TouchDeviceContact(ctx context.Context, arg TouchDeviceContactParams) (Device, error) {
+	row := q.db.QueryRow(ctx, touchDeviceContact,
+		arg.ID,
+		arg.Serial,
+		arg.Model,
+		arg.Now,
+		arg.ReportedModel,
+	)
+	var i Device
+	err := row.Scan(
+		&i.ID,
+		&i.Serial,
+		&i.Model,
+		&i.BleName,
+		&i.ClaimHash,
+		&i.IngestKeyHash,
+		&i.FirmwareVersion,
+		&i.BatteryPct,
+		&i.RssiDbm,
+		&i.ReportedIntervalMin,
+		&i.LastSeenAt,
+		&i.IsVirtual,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LastContactAt,
 	)
 	return i, err
 }
@@ -996,20 +1156,25 @@ func (q *Queries) UpdatePlant(ctx context.Context, arg UpdatePlantParams) (Plant
 
 const upsertSpecies = `-- name: UpsertSpecies :exec
 
-INSERT INTO plant_species (key, latin_name, category,
+INSERT INTO plant_species (key, rank, latin_name, genus, common_name, water_needs, confidence,
                            temp_min, temp_ideal_min, temp_ideal_max, temp_max,
+                           vpd_min, vpd_ideal_min, vpd_ideal_max, vpd_max,
                            rh_min, rh_ideal_min, rh_ideal_max, rh_max,
                            soil_min, soil_ideal_min, soil_ideal_max, soil_max,
                            source, enabled, sort_order, updated_at)
-VALUES ($1, $2, $3,
-        $4, $5, $6, $7,
+VALUES ($1, $2, $3, $4, $5, $6, $7,
         $8, $9, $10, $11,
         $12, $13, $14, $15,
-        $16, true, $17, $18::timestamptz)
+        $16, $17, $18, $19,
+        $20, $21, $22, $23,
+        $24, true, $25, $26::timestamptz)
 ON CONFLICT (key) DO UPDATE
-    SET latin_name = EXCLUDED.latin_name, category = EXCLUDED.category,
+    SET rank = EXCLUDED.rank, latin_name = EXCLUDED.latin_name, genus = EXCLUDED.genus,
+        common_name = EXCLUDED.common_name, water_needs = EXCLUDED.water_needs, confidence = EXCLUDED.confidence,
         temp_min = EXCLUDED.temp_min, temp_ideal_min = EXCLUDED.temp_ideal_min,
         temp_ideal_max = EXCLUDED.temp_ideal_max, temp_max = EXCLUDED.temp_max,
+        vpd_min = EXCLUDED.vpd_min, vpd_ideal_min = EXCLUDED.vpd_ideal_min,
+        vpd_ideal_max = EXCLUDED.vpd_ideal_max, vpd_max = EXCLUDED.vpd_max,
         rh_min = EXCLUDED.rh_min, rh_ideal_min = EXCLUDED.rh_ideal_min,
         rh_ideal_max = EXCLUDED.rh_ideal_max, rh_max = EXCLUDED.rh_max,
         soil_min = EXCLUDED.soil_min, soil_ideal_min = EXCLUDED.soil_ideal_min,
@@ -1020,12 +1185,20 @@ WHERE plant_species.source = EXCLUDED.source
 
 type UpsertSpeciesParams struct {
 	Key          string
+	Rank         string
 	LatinName    *string
-	Category     string
+	Genus        *string
+	CommonName   *string
+	WaterNeeds   string
+	Confidence   *string
 	TempMin      float64
 	TempIdealMin float64
 	TempIdealMax float64
 	TempMax      float64
+	VpdMin       *float64
+	VpdIdealMin  *float64
+	VpdIdealMax  *float64
+	VpdMax       *float64
 	RhMin        float64
 	RhIdealMin   float64
 	RhIdealMax   float64
@@ -1044,12 +1217,20 @@ type UpsertSpeciesParams struct {
 func (q *Queries) UpsertSpecies(ctx context.Context, arg UpsertSpeciesParams) error {
 	_, err := q.db.Exec(ctx, upsertSpecies,
 		arg.Key,
+		arg.Rank,
 		arg.LatinName,
-		arg.Category,
+		arg.Genus,
+		arg.CommonName,
+		arg.WaterNeeds,
+		arg.Confidence,
 		arg.TempMin,
 		arg.TempIdealMin,
 		arg.TempIdealMax,
 		arg.TempMax,
+		arg.VpdMin,
+		arg.VpdIdealMin,
+		arg.VpdIdealMax,
+		arg.VpdMax,
 		arg.RhMin,
 		arg.RhIdealMin,
 		arg.RhIdealMax,

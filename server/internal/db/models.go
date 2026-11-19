@@ -40,6 +40,7 @@ type Device struct {
 	IsVirtual           bool
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
+	LastContactAt       *time.Time
 }
 
 type DeviceBinding struct {
@@ -153,7 +154,6 @@ type Plant struct {
 type PlantSpecies struct {
 	Key          string
 	LatinName    *string
-	Category     string
 	TempMin      float64
 	TempIdealMin float64
 	TempIdealMax float64
@@ -170,6 +170,15 @@ type PlantSpecies struct {
 	Enabled      bool
 	SortOrder    int32
 	UpdatedAt    time.Time
+	Rank         string
+	Genus        *string
+	CommonName   *string
+	WaterNeeds   string
+	Confidence   *string
+	VpdMin       *float64
+	VpdIdealMin  *float64
+	VpdIdealMax  *float64
+	VpdMax       *float64
 }
 
 type PointsAccount struct {

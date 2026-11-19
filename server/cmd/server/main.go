@@ -24,6 +24,7 @@ import (
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/devtools"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/i18n"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/iotingest"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/blob"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/clock"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
@@ -248,6 +249,20 @@ func serve(ctx context.Context) error {
 	if cfg.SchedulerEnabled {
 		runner.Start(ctx)
 	}
+	// The monitors report through AWS IoT; this reads the queue its rule writes to.
+	if cfg.IoTWorkerEnabled {
+		queue, err := iotingest.NewSQS(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		setup, err := queue.Check(ctx, cfg.DevicePrebindGrace)
+		if err != nil {
+			return err
+		}
+		logger.Info("device message queue is ready", "max_receive_count", setup.MaxReceiveCount)
+		worker := &iotingest.Worker{Queue: queue, Service: app.IoT, Log: logger, ErrorSleep: cfg.IoTSQSErrorSleep}
+		go worker.Run(ctx)
+	}
 
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -260,7 +275,8 @@ func serve(ctx context.Context) error {
 	errCh := make(chan error, 1)
 	go func() {
 		logger.Info("listening", "addr", cfg.HTTPAddr, "environment", cfg.Environment, "version", version,
-			"developer_tools", devtools.Compiled && cfg.DevToolsEnabled, "scheduler", cfg.SchedulerEnabled)
+			"developer_tools", devtools.Compiled && cfg.DevToolsEnabled, "scheduler", cfg.SchedulerEnabled,
+			"device_message_worker", cfg.IoTWorkerEnabled)
 		errCh <- srv.ListenAndServe()
 	}()
 

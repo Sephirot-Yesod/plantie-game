@@ -1,20 +1,25 @@
 -- Species --------------------------------------------------------------------------------
 
 -- name: UpsertSpecies :exec
-INSERT INTO plant_species (key, latin_name, category,
+INSERT INTO plant_species (key, rank, latin_name, genus, common_name, water_needs, confidence,
                            temp_min, temp_ideal_min, temp_ideal_max, temp_max,
+                           vpd_min, vpd_ideal_min, vpd_ideal_max, vpd_max,
                            rh_min, rh_ideal_min, rh_ideal_max, rh_max,
                            soil_min, soil_ideal_min, soil_ideal_max, soil_max,
                            source, enabled, sort_order, updated_at)
-VALUES (@key, sqlc.narg('latin_name'), @category,
+VALUES (@key, @rank, sqlc.narg('latin_name'), sqlc.narg('genus'), sqlc.narg('common_name'), @water_needs, sqlc.narg('confidence'),
         @temp_min, @temp_ideal_min, @temp_ideal_max, @temp_max,
+        sqlc.narg('vpd_min'), sqlc.narg('vpd_ideal_min'), sqlc.narg('vpd_ideal_max'), sqlc.narg('vpd_max'),
         @rh_min, @rh_ideal_min, @rh_ideal_max, @rh_max,
         @soil_min, @soil_ideal_min, @soil_ideal_max, @soil_max,
         @source, true, @sort_order, @now::timestamptz)
 ON CONFLICT (key) DO UPDATE
-    SET latin_name = EXCLUDED.latin_name, category = EXCLUDED.category,
+    SET rank = EXCLUDED.rank, latin_name = EXCLUDED.latin_name, genus = EXCLUDED.genus,
+        common_name = EXCLUDED.common_name, water_needs = EXCLUDED.water_needs, confidence = EXCLUDED.confidence,
         temp_min = EXCLUDED.temp_min, temp_ideal_min = EXCLUDED.temp_ideal_min,
         temp_ideal_max = EXCLUDED.temp_ideal_max, temp_max = EXCLUDED.temp_max,
+        vpd_min = EXCLUDED.vpd_min, vpd_ideal_min = EXCLUDED.vpd_ideal_min,
+        vpd_ideal_max = EXCLUDED.vpd_ideal_max, vpd_max = EXCLUDED.vpd_max,
         rh_min = EXCLUDED.rh_min, rh_ideal_min = EXCLUDED.rh_ideal_min,
         rh_ideal_max = EXCLUDED.rh_ideal_max, rh_max = EXCLUDED.rh_max,
         soil_min = EXCLUDED.soil_min, soil_ideal_min = EXCLUDED.soil_ideal_min,
@@ -23,8 +28,25 @@ ON CONFLICT (key) DO UPDATE
 -- Rows from another source (later: values supplied by product) are never overwritten by the seed.
 WHERE plant_species.source = EXCLUDED.source;
 
--- name: ListSpecies :many
-SELECT * FROM plant_species WHERE enabled ORDER BY sort_order, key;
+-- name: ListSpeciesNames :many
+-- What is needed to name a plant type and to search by name; small enough to keep in memory.
+SELECT key, rank, latin_name, genus, common_name FROM plant_species WHERE enabled ORDER BY sort_order, key;
+
+-- name: SearchSpecies :many
+-- One page of plant types for the picker. Without a search text everything is listed (the
+-- generic type first, then by Latin name). With one, @pattern and @prefix are LIKE
+-- patterns the caller has escaped, and @keys are types whose translated name matched;
+-- names that start with the text come before names that merely contain it.
+SELECT * FROM plant_species
+WHERE enabled
+  AND (@pattern::text = ''
+       OR key = ANY(@keys::text[])
+       OR latin_name ILIKE @pattern::text OR common_name ILIKE @pattern::text)
+ORDER BY CASE WHEN @pattern::text = '' THEN 0
+              WHEN latin_name ILIKE @prefix::text OR common_name ILIKE @prefix::text OR key = ANY(@keys::text[]) THEN 0
+              ELSE 1 END,
+         sort_order, key
+LIMIT @page_limit::int OFFSET @page_offset::int;
 
 -- name: GetSpecies :one
 SELECT * FROM plant_species WHERE key = @key;
@@ -32,10 +54,30 @@ SELECT * FROM plant_species WHERE key = @key;
 -- Devices --------------------------------------------------------------------------------
 
 -- name: CreateDevice :one
-INSERT INTO devices (id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, is_virtual, created_at, updated_at)
+-- A device made by the developer tools counts as switched on from this moment.
+INSERT INTO devices (id, serial, model, ble_name, claim_hash, ingest_key_hash, firmware_version, is_virtual,
+                     last_contact_at, created_at, updated_at)
 VALUES (@id, @serial, @model, sqlc.narg('ble_name'), @claim_hash, @ingest_key_hash, sqlc.narg('firmware_version'),
-        @is_virtual, @now::timestamptz, @now::timestamptz)
+        @is_virtual, @now::timestamptz, @now::timestamptz, @now::timestamptz)
 RETURNING *;
+
+-- name: TouchDeviceContact :one
+-- A valid message arrived from the device itself. The first one registers the device: only
+-- a monitor provisioned in AWS IoT can publish on its own topic, so its existence is proof
+-- enough (plantie registers devices the same way).
+INSERT INTO devices (id, serial, model, is_virtual, last_contact_at, created_at, updated_at)
+VALUES (@id, @serial, @model, false, @now::timestamptz, @now::timestamptz, @now::timestamptz)
+ON CONFLICT (serial) DO UPDATE
+    SET last_contact_at = EXCLUDED.last_contact_at, updated_at = EXCLUDED.updated_at,
+        -- what the device says it is (its hardware version), when it says so
+        model = COALESCE(sqlc.narg('reported_model'), devices.model)
+RETURNING *;
+
+-- name: LastUnbindOfDevice :one
+-- When the device last stopped belonging to someone (other than through the given binding).
+SELECT unbound_at FROM device_bindings
+WHERE device_id = @device_id AND id <> @binding_id AND unbound_at IS NOT NULL
+ORDER BY unbound_at DESC LIMIT 1;
 
 -- name: GetDeviceBySerial :one
 SELECT * FROM devices WHERE serial = @serial;

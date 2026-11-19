@@ -109,6 +109,22 @@ func (s *Service) ingest(ctx context.Context, bound device.Bound, items []Input,
 		ServerTime:         now,
 	}
 
+	// Readings from before the binding belong to nobody here, with one allowance: a monitor
+	// samples on its own schedule, so what it measured in the minutes before it was bound is
+	// kept (the owner sees a value at once instead of waiting for the next sample), unless
+	// the device still belonged to someone else then.
+	acceptFrom := bound.Binding.BoundAt
+	if grace := s.Cfg.DevicePrebindGrace; grace > 0 {
+		acceptFrom = acceptFrom.Add(-grace)
+		previous, err := s.DB.Q().LastUnbindOfDevice(ctx, db.LastUnbindOfDeviceParams{DeviceID: bound.Device.ID, BindingID: bound.Binding.ID})
+		switch {
+		case err == nil && previous != nil && previous.After(acceptFrom):
+			acceptFrom = *previous
+		case err != nil && !pg.NoRows(err):
+			return nil, httpx.Internal(err)
+		}
+	}
+
 	// Judge every reading on its own: one bad sample must not block the rest of a batch
 	// that the device will otherwise retry forever.
 	valid := make([]Reading, 0, len(items))
@@ -121,8 +137,7 @@ func (s *Service) ingest(ctx context.Context, bound device.Bound, items []Input,
 			reason = ReasonInFuture
 		case at.Before(now.Add(-s.Cfg.IngestMaxAge)):
 			reason = ReasonTooOld
-		case at.Before(bound.Binding.BoundAt):
-			// Samples buffered before this owner bound the device belong to nobody here.
+		case at.Before(acceptFrom):
 			reason = ReasonBeforeBinding
 		case in.TemperatureC == nil && in.HumidityPct == nil && in.SoilMoisturePct == nil:
 			reason = ReasonEmpty

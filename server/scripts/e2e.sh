@@ -38,7 +38,11 @@ export MIGRATE_ON_START=false
 export LOG_LEVEL=warn
 export S3_ENDPOINT= S3_BUCKET= S3_AUTO_CREATE_BUCKET=false
 export FREE_DIAGNOSES_PER_MONTH=5 MAX_DEVICES_PER_ACCOUNT=1 UNBIND_RETENTION_DAYS=30 ACCOUNT_DELETION_GRACE_DAYS=7
-export DEVICE_BIND_PROOF=claim_code DEVICE_OFFLINE_AFTER=2h
+# The monitors are plantie's hardware: bound by id once they have reported in, and heard
+# from through AWS IoT. The journeys send device messages through /dev/v1/iot/publish, which
+# stands in for AWS IoT and its queue.
+export DEVICE_BIND_PROOF=none DEVICE_BIND_SEEN_WITHIN=2h DEVICE_PREBIND_GRACE=10m DEVICE_OFFLINE_AFTER=2h
+export AWS_IOT_TOPIC_PREFIX=plantie-e2e AWS_IOT_TELEMETRY_WORKER_ENABLED=false
 export OTP_RESEND_AFTER=60s OTP_TTL=10m OTP_MAX_ATTEMPTS=5 OTP_LOCK_DURATION=15m OTP_MAX_SENDS_PER_DAY=10
 export ACCESS_TOKEN_TTL=30m
 unset PORT

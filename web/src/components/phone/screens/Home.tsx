@@ -46,8 +46,9 @@ export function Home({ home }: { home: HomeData }) {
   const [syncing, setSyncing] = useState(false);
   const { device, plant, mood, latest_reading: latest, diagnosis_quota: quota, latest_diagnosis: lastDx } = home;
 
-  // "Sync Sensor": the real app would read the monitor's buffer over Bluetooth and upload
-  // it. Here the buffer is one reading with the values the Device Lab currently shows.
+  // "Sync Sensor": the monitor sends its readings to the cloud by itself (it is plantie's
+  // hardware), so the real app only has to load the home screen again. Here the button also
+  // makes the Lab device take a sample first, with the values its sliders show.
   async function sync() {
     if (!device) return;
     if (!findDevice(device.serial)) {

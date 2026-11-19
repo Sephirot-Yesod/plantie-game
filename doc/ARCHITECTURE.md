@@ -10,6 +10,10 @@ history, the emoji status, diagnosis with the monthly allowance, translations fr
 backend, and the simulator. Shop, coupons, subscriptions, push and the admin console are
 later milestones (section 9).
 
+Two things come straight from plantie: the **hardware** (the monitor is plantie's sensor: it
+reports through AWS IoT and is bound by its id; `doc/PROTOCOL.device.md`) and the **plant
+types** (plantie's catalogue of about 1,100 species and genera, `server/seed/species.json`).
+
 ## 1. Layout
 
 ```
@@ -17,6 +21,7 @@ plantie-game/
 ├── server/                      Go module (one binary)
 │   ├── cmd/server/              serve | migrate up|status | seed | sweep <name> | version
 │   ├── cmd/i18nexport/          prototype page -> seed/i18n/<locale>.json
+│   ├── cmd/speciesimport/       plantie's plant catalogue -> seed/species.json
 │   ├── api/openapi.yaml         the API contract; api/oapi-codegen.yaml
 │   ├── migrations/              goose SQL migrations (embedded) + the start-up gate
 │   ├── queries/                 SQL for sqlc
@@ -29,7 +34,8 @@ plantie-game/
 │   │   ├── server/              wiring: middleware chain, purge registry, sweeps
 │   │   ├── <domain>/            auth, account, device, plant, telemetry, diagnosis, points,
 │   │   │                        entitlement, quota, home, i18n, appconfig, events
-│   │   ├── assess/, mood/       pure logic: band model, emoji status
+│   │   ├── assess/, mood/       pure logic: band model (with vapour pressure deficit), emoji status
+│   │   ├── iotingest/           the monitors' own messages: parser, queue worker, SQS client
 │   │   ├── devtools/            developer endpoints (build tag `devtools`)
 │   │   └── testkit/             test harness
 │   ├── scripts/                 qa.sh, gen-check.sh, e2e.sh
@@ -49,6 +55,7 @@ plantie-game/
 | Contract | OpenAPI 3.0.3 → `oapi-codegen` strict server; requests validated against the same document |
 | Database | PostgreSQL 18; `pgx/v5`; queries written as SQL and compiled by `sqlc`; `goose` migrations |
 | Storage | S3-compatible (MinIO locally) for profile pictures |
+| Devices | AWS IoT Core → IoT rule → SQS, read with `aws-sdk-go-v2` (as plantie; `AWS_IOT_*` settings) |
 | Simulator | Next.js, React, Tailwind; types generated from the same OpenAPI file |
 
 One database only. plantie uses PostgreSQL, MongoDB and InfluxDB; here readings live in a
@@ -118,8 +125,8 @@ client
 | `rate_limits` | Unlogged fixed-window counters. |
 | `entitlements` | Membership from any source (`apple_subscription`, `trial_pass`, `admin_grant`, `dev`). The rest of the code asks only "is this user VIP now". |
 | `points_accounts`, `points_lots`, `points_ledger`, `points_earn_rules`, `reward_claims` | Balance (the per-user lock), one lot per award with its own expiry, append-only ledger, configurable earn rules, and "once per X" guards such as one bind bonus per monitor. |
-| `plant_species` | Four thresholds per metric. Placeholder values until product supplies the table (PRD §8.4). |
-| `devices` | Registry: serial, claim-code hash, upload-key hash, last reported battery / signal / firmware. |
+| `plant_species` | plantie's plant catalogue (species and genera) plus the generic type. Four thresholds for temperature, vapour pressure deficit, air humidity (the VPD band in percent at the type's ideal temperature) and soil moisture; watering class; plantie's confidence in its numbers. |
+| `devices` | Registry: serial (plantie's device id), last contact through the cloud, last reported battery / firmware / rhythm. Rows appear when a monitor first reports. Claim-code and upload-key hashes exist only for hardware that has them. |
 | `plants` | Owns readings and reports. Hidden (`archived_at`) on unbind, deleted at `purge_after`. |
 | `device_bindings` | Ownership history; name and wanted interval belong to the binding. |
 | `telemetry_readings` | `(plant_id, measured_at)` primary key, partitioned by month, raw data kept (no drop job yet; PRD asks for at least 12 months). |
@@ -138,15 +145,34 @@ owner binds the same monitor again within the retention period, the old plant is
   cap; checking is one `UPDATE … attempts + 1 WHERE attempts < 5`, so parallel guesses share
   five attempts. Refresh tokens rotate; the successor is derived from the current token, so
   a retried or raced refresh gets the same answer, while an older token revokes the session.
-- **Binding** (`internal/device`): proof of possession by claim code; unknown serial and
-  wrong code are indistinguishable. The bind bonus is awarded once per account and once per
-  monitor (`reward_claims`).
-- **Ingest** (`internal/telemetry`): each reading is judged on its own; one `INSERT … SELECT
-  FROM unnest(…) ON CONFLICT DO NOTHING` per batch; a missing monthly partition is created
-  and the batch retried.
+- **Binding** (`internal/device`): by the monitor's id, first come first served, as
+  plantie does it: the hardware carries no secret an app could read. The ids are
+  sequential, so only a monitor that reported to the cloud within the last two hours can be
+  bound (a unit in its box cannot be taken), attempts are limited per account and per
+  device, and an unknown id gets the same answer as any other failure to verify. The bind
+  bonus is awarded once per account and once per monitor (`reward_claims`). Hardware with a
+  pairing secret can use `DEVICE_BIND_PROOF=claim_code`.
+- **Device messages** (`internal/iotingest`): the monitor publishes plantie's device
+  protocol through AWS IoT; a worker reads the queue the IoT rule fills. Every valid message
+  registers the device and records the contact; samples become readings when the device has
+  an owner. What leaves the queue is decided per message: stored or useless is deleted,
+  invalid is left to the dead-letter policy, and a fresh sample of a monitor nobody owns yet
+  stays for a few minutes so that whoever is binding it sees data at once.
+- **Ingest** (`internal/telemetry`): one service behind three ways in (device messages, and
+  two HTTP uploads for hardware without its own connection). Each reading is judged on its
+  own; one `INSERT … SELECT FROM unnest(…) ON CONFLICT DO NOTHING` per batch, in time order;
+  a missing monthly partition is created and the batch retried. Readings from before the
+  binding are refused, except the last ten minutes when nobody owned the device then.
 - **Status** (`internal/mood`, `internal/assess`): a pure function of the latest reading,
-  the plant type's bands, the local hour and whether the device is online. It is plantie's
-  simple band model; its risk engine (hysteresis, memory) can replace it behind the same API.
+  the plant type's bands, the local hour and whether the device is online. Air humidity is
+  judged the way plantie judges it, by vapour pressure deficit: the band in percent is worked
+  out for the temperature of the reading, so 45 % can be fine in a cool room and too dry in
+  a hot one. Apart from that it is plantie's simple band model; its risk engine (hysteresis,
+  memory) can replace it behind the same API.
+- **Plant types** (`internal/plant`, `cmd/speciesimport`): imported from plantie, searched
+  rather than listed (`GET /species?q=`). plantie has temperature and VPD bands per species
+  and watering classes; the soil-moisture band's lower half comes from those classes, its
+  upper half is set by the importer because plantie has no percentage for "too wet".
 - **Diagnosis** (`internal/diagnosis`): a rules engine over seven days of readings. The
   stored report holds message keys and numbers; language and °C/°F are applied when it is
   read. The expert section is stored always and shown to members only.
@@ -169,7 +195,12 @@ a time across instances (PostgreSQL advisory lock), and on demand with
 | `purge_plants` | Deletes plants (with readings and reports) whose retention after unbinding passed |
 | `purge_accounts` | Erases accounts whose deletion grace period passed |
 
-API and worker are the same binary; an API-only instance sets `SCHEDULER_ENABLED=false`.
+The queue worker for device messages (`AWS_IOT_TELEMETRY_WORKER_ENABLED`) runs in the same
+process: it long-polls SQS, and several instances may run it at once (a message is stored
+once however often it is delivered).
+
+API and workers are the same binary; an API-only instance sets `SCHEDULER_ENABLED=false`
+and leaves the queue worker off.
 `server migrate up` is the deploy step, and `serve` refuses to start while migrations are
 pending or the database is newer than the build (`DB_ALLOWED_SCHEMA_VERSIONS` lists
 exceptions for rollbacks).
@@ -178,7 +209,7 @@ exceptions for rollbacks).
 
 | Level | Where | What |
 |---|---|---|
-| Unit | next to the code | Band model, status, diagnosis engine, windows and time zones, configuration guards |
+| Unit | next to the code | Band model and VPD, status, diagnosis engine, windows and time zones, configuration guards, the device-message parser against plantie's sample messages, the plant-type importer |
 | Rules | `seed/seed_test.go`, `migrations/rules_test.go`, `internal/apigen/contract_test.go` | Translations complete and consistent, no SQL reads the database clock, the contract stays client-friendly |
 | API | `internal/server/*_test.go` | The whole server over HTTP on a fake clock and a fresh database per test; includes the concurrency cases (parallel code guesses, binds, diagnoses, refreshes) |
 | End to end | `server/test/e2e` (`make e2e`) | The PRD's acceptance journeys against the built binary, using only HTTP and the developer endpoints |
@@ -208,7 +239,9 @@ Designed so that they add tables and packages without reshaping what exists:
 | PostgreSQL + MongoDB + InfluxDB | PostgreSQL only | One store to run and back up; real transactions for points and, later, orders |
 | Tokens never expire, no sign-out | Short access tokens, rotating refresh tokens, revocation | Standard session hygiene for a paid product |
 | Sign-in code checked against a hash inside a client-held token | Code stored server-side with an attempt counter | The old scheme can be brute-forced offline |
-| A device is claimed by anyone who knows its id | Claim code read from the device | Otherwise unsold units can be squatted |
+| A device is claimed by anyone who knows its id, also one never switched on | Same rule (the hardware is the same), but only a device that reported in during the last two hours, with attempts limited | Ids are sequential; unsold units must not be claimable |
+| Air humidity judged by VPD with accumulated risk and hysteresis (risk engine) | VPD too, but as a simple band per reading | The risk engine is not ported yet; the data and the API are ready for it |
+| The server drives the device's screen and rules (display messages, named shadows, OTA) | Not ported yet | See `PROTOCOL.device.md`, "Not ported from plantie" |
 | Mixed error shapes, exception text in responses | One envelope with stable codes; causes go to the log only | Clients can rely on it and localise by code |
 | No API version, hand-written API document | `/api/v1` and an enforced OpenAPI contract | A native app cannot be redeployed with the server |
 | Migrations cannot build an empty database | They can; every test starts from one | Reproducibility |
@@ -218,16 +251,19 @@ Designed so that they add tables and packages without reshaping what exists:
 
 Places where the PRD is silent, contradicts the prototype, or cannot be built as written.
 Each has a default that is implemented (or reserved for its milestone) and can be changed.
+The product owner confirmed these defaults on 2026-11-19 and decided two of them
+differently: the hardware works as plantie's does (item 2), and the plant types are
+plantie's (item 7).
 
 | # | Issue | Default |
 |---|---|---|
 | 1 | Shop checkout "App Store IAP only" (FR-6): physical goods may not use IAP (App Review 3.1.3(e)), and IAP cannot charge a discounted cart total | Orders go through a payment-provider interface with a test provider first (M5). Subscriptions use IAP as the PRD requires (M1). |
-| 2 | Binding must prove the monitor is genuine, or unsold units can be claimed from their Bluetooth names | A registry plus a per-unit claim code read over Bluetooth. Needs confirmation from hardware (`PROTOCOL.device.md`, open points). |
+| 2 | Binding must prove the monitor is genuine, or unsold units can be claimed from their ids | **Decided:** the hardware is plantie's, which has no pairing secret, so binding is by id as in plantie. What remains of the concern is handled by requiring the monitor to have reported in recently and by limiting attempts (`PROTOCOL.device.md`, section 5). |
 | 3 | First-bind +100 "once per account" (FR-8) can be farmed by passing one monitor between new accounts | Once per account **and** once per monitor. |
 | 4 | Unbind: the PRD says data is cleared, the prototype says kept 30 days for re-binding | Unreadable at once, deleted after `UNBIND_RETENTION_DAYS` (30), restored when the same account binds the same monitor again. `0` gives the PRD's literal behaviour. |
 | 5 | The report shows a Light dimension, but the monitor has no light sensor | `light_lux` is an optional reading; the dimension says "not measured". |
 | 6 | No screen sets the plant's name, location or type, yet status and diagnosis depend on the type | A plant with the generic profile is created at bind; `PATCH /plants/{id}` and the simulator can change it. |
-| 7 | The threshold table and the diagnosis rules are owed by product (PRD §8.4) | Placeholder bands per plant category (`server/seed/species.json`, source `placeholder_v0`) and a rules engine documented in `internal/diagnosis/engine.go`. |
+| 7 | The threshold table and the diagnosis rules are owed by product (PRD §8.4) | **Decided:** the plant types and thresholds are plantie's (`server/seed/species.json`, built by `make species-import`). The diagnosis rules are still the engine documented in `internal/diagnosis/engine.go`. |
 | 8 | The prototype has no sign-in screen for a returning user | The API supports sign-in on its own; the app needs an entry point. |
 | 9 | Do diagnoses made as a member count against the free five when membership ends mid-month? | No. Only diagnoses made on the free tier are counted. |
 | 10 | The allowance month | The calendar month in the account's time zone. |

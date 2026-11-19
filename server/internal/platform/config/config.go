@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,7 +28,12 @@ const (
 	EnvProduction = "production"
 )
 
-// Bind-proof modes.
+// topicPrefix is the first level of the MQTT topics the monitors publish on.
+var topicPrefix = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// Bind-proof modes. The monitors are the hardware of the older plantie system, which has no
+// secret an app could read while pairing: a device is bound by its id, first come first
+// served, as plantie does it (none). claim_code is for hardware that carries such a secret.
 const (
 	BindProofClaimCode = "claim_code"
 	BindProofNone      = "none"
@@ -77,6 +83,8 @@ type Config struct {
 	MaxDevicesPerAccount     int
 	DeviceOfflineAfter       time.Duration
 	DeviceBindProof          string
+	DeviceBindSeenWithin     time.Duration
+	DevicePrebindGrace       time.Duration
 	IngestMaxBatch           int
 	IngestMaxAge             time.Duration
 	IngestFutureTolerance    time.Duration
@@ -97,6 +105,20 @@ type Config struct {
 	S3SecretAccessKey  string
 	S3AutoCreateBucket bool
 	MediaPublicBaseURL string
+
+	// The monitors report through AWS IoT Core; an IoT rule copies each message to an SQS
+	// queue, which this server reads (same settings as the plantie server).
+	IoTWorkerEnabled   bool
+	AWSRegion          string
+	IoTQueueURL        string
+	IoTTopicPrefix     string // messages arrive on <prefix>/data/<device id>
+	IoTMaxAge          time.Duration
+	IoTBackfillMaxAge  time.Duration
+	IoTBatchMaxRecords int
+	IoTSQSWaitTime     time.Duration
+	IoTSQSVisibility   time.Duration
+	IoTSQSMaxMessages  int
+	IoTSQSErrorSleep   time.Duration
 
 	DevToolsEnabled bool
 	DevToolsToken   string
@@ -164,7 +186,9 @@ func FromEnv() (*Config, error) {
 		FreeDiagnosesPerMonth:    r.integer("FREE_DIAGNOSES_PER_MONTH", 5),
 		MaxDevicesPerAccount:     r.integer("MAX_DEVICES_PER_ACCOUNT", 1),
 		DeviceOfflineAfter:       r.duration("DEVICE_OFFLINE_AFTER", 2*time.Hour),
-		DeviceBindProof:          r.str("DEVICE_BIND_PROOF", BindProofClaimCode),
+		DeviceBindProof:          r.str("DEVICE_BIND_PROOF", BindProofNone),
+		DeviceBindSeenWithin:     r.duration("DEVICE_BIND_SEEN_WITHIN", 2*time.Hour),
+		DevicePrebindGrace:       r.duration("DEVICE_PREBIND_GRACE", 10*time.Minute),
 		IngestMaxBatch:           r.integer("INGEST_MAX_BATCH", 500),
 		IngestMaxAge:             r.duration("INGEST_MAX_AGE", 30*24*time.Hour),
 		IngestFutureTolerance:    r.duration("INGEST_FUTURE_TOLERANCE", 5*time.Minute),
@@ -185,6 +209,18 @@ func FromEnv() (*Config, error) {
 		S3SecretAccessKey:  r.str("S3_SECRET_ACCESS_KEY", ""),
 		S3AutoCreateBucket: r.boolean("S3_AUTO_CREATE_BUCKET", false),
 		MediaPublicBaseURL: strings.TrimRight(r.str("MEDIA_PUBLIC_BASE_URL", ""), "/"),
+
+		IoTWorkerEnabled:   r.boolean("AWS_IOT_TELEMETRY_WORKER_ENABLED", false),
+		AWSRegion:          r.str("AWS_REGION", ""),
+		IoTQueueURL:        r.str("AWS_IOT_TELEMETRY_QUEUE_URL", ""),
+		IoTTopicPrefix:     strings.Trim(r.str("AWS_IOT_TOPIC_PREFIX", "plantie-dev"), "/"),
+		IoTMaxAge:          r.duration("AWS_IOT_TELEMETRY_MAX_AGE", 72*time.Hour),
+		IoTBackfillMaxAge:  r.duration("AWS_IOT_TELEMETRY_BACKFILL_MAX_AGE", 7*24*time.Hour),
+		IoTBatchMaxRecords: r.integer("AWS_IOT_TELEMETRY_BATCH_MAX_RECORDS", 24),
+		IoTSQSWaitTime:     r.duration("AWS_IOT_SQS_WAIT_TIME", 20*time.Second),
+		IoTSQSVisibility:   r.duration("AWS_IOT_SQS_VISIBILITY_TIMEOUT", 180*time.Second),
+		IoTSQSMaxMessages:  r.integer("AWS_IOT_SQS_MAX_MESSAGES", 10),
+		IoTSQSErrorSleep:   r.duration("AWS_IOT_SQS_ERROR_SLEEP", 5*time.Second),
 
 		DevToolsEnabled: r.boolean("DEV_TOOLS_ENABLED", false),
 		DevToolsToken:   r.str("DEV_TOOLS_TOKEN", ""),
@@ -258,6 +294,24 @@ func (c *Config) Validate() error {
 	if c.MaxDevicesPerAccount < 1 {
 		bad("MAX_DEVICES_PER_ACCOUNT must be at least 1")
 	}
+	if c.DeviceBindSeenWithin < 0 || c.DevicePrebindGrace < 0 {
+		bad("DEVICE_BIND_SEEN_WITHIN and DEVICE_PREBIND_GRACE must not be negative")
+	}
+	if !topicPrefix.MatchString(c.IoTTopicPrefix) {
+		bad("AWS_IOT_TOPIC_PREFIX must be one topic level such as plantie-prod (got %q)", c.IoTTopicPrefix)
+	}
+	if c.IoTBatchMaxRecords < 1 || c.IoTBatchMaxRecords > 500 || c.IoTMaxAge <= 0 || c.IoTBackfillMaxAge <= 0 {
+		bad("AWS_IOT_TELEMETRY_BATCH_MAX_RECORDS must be 1 to 500, and the two maximum ages positive")
+	}
+	if c.IoTWorkerEnabled {
+		if c.AWSRegion == "" || c.IoTQueueURL == "" {
+			bad("AWS_IOT_TELEMETRY_WORKER_ENABLED needs AWS_REGION and AWS_IOT_TELEMETRY_QUEUE_URL")
+		}
+		if c.IoTSQSWaitTime < 0 || c.IoTSQSWaitTime > 20*time.Second || c.IoTSQSMaxMessages < 1 || c.IoTSQSMaxMessages > 10 ||
+			c.IoTSQSVisibility < time.Second || c.IoTSQSVisibility > 12*time.Hour {
+			bad("AWS_IOT_SQS_WAIT_TIME must be 0 to 20s, AWS_IOT_SQS_MAX_MESSAGES 1 to 10, AWS_IOT_SQS_VISIBILITY_TIMEOUT 1s to 12h")
+		}
+	}
 	if c.IngestMaxBatch < 1 || c.IngestMaxBatch > 500 {
 		bad("INGEST_MAX_BATCH must be between 1 and 500 (the API contract's limit)")
 	}
@@ -283,9 +337,6 @@ func (c *Config) Validate() error {
 		}
 		if c.AuthPhoneEnabled && c.SMSDriver == "log" {
 			bad("SMS_DRIVER=log would write sign-in codes to the log instead of sending them; not allowed in production")
-		}
-		if c.DeviceBindProof == BindProofNone {
-			bad("DEVICE_BIND_PROOF=none lets anyone claim a device by its serial; not allowed in production")
 		}
 		if c.S3AutoCreateBucket {
 			bad("S3_AUTO_CREATE_BUCKET must be false in production")

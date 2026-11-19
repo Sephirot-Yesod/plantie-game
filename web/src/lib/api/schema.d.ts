@@ -455,8 +455,31 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Plant types to choose from, with their ideal ranges */
+        /**
+         * Plant types to choose from, with their ideal ranges
+         * @description About 1,100 plant types (species and whole genera), so the picker is a search box:
+         *     send what the user typed as `q` and show the page that comes back. Without `q` the
+         *     list starts with the generic type ("other / not sure") and continues by Latin name.
+         *     Default page size 30.
+         */
         get: operations["listSpecies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/species/{species_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One plant type */
+        get: operations["getSpecies"];
         put?: never;
         post?: never;
         delete?: never;
@@ -941,17 +964,51 @@ export interface components {
             watering_reminder_enabled?: boolean;
             watering_reminder_time?: string;
         };
+        /**
+         * @description A plant type and the conditions it likes. The numbers are estimates (they come from
+         *     the plantie plant catalogue), not measurements.
+         *
+         *     `humidity_pct` is the air humidity the type likes at the middle of its ideal
+         *     temperature range. How dry air is for a plant depends on temperature, so the range
+         *     shown with a live reading (`Home.metrics`) is worked out for the temperature of that
+         *     reading and can differ from this one.
+         */
         Species: {
+            /**
+             * @description Stable id. What `PATCH /plants/{plant_id}` takes as `species_key`.
+             * @example monstera_deliciosa
+             */
             key: string;
+            /**
+             * @description What to show: the name in the request's language where a translation exists,
+             *     otherwise the English common name, otherwise the Latin name.
+             */
             name: string;
+            /** @example Monstera deliciosa */
             latin_name?: string;
-            category: string;
+            /**
+             * @description English common name.
+             * @example Swiss Cheese Plant
+             */
+            common_name?: string;
+            /** @example Monstera */
+            genus?: string;
+            /**
+             * @description Open set. `species`, `genus` (a whole genus, with less precise numbers) or
+             *     `generic` (the type of a plant nobody has identified).
+             */
+            rank: string;
+            /** @description Open set. `low`, `medium` or `high`. */
+            water_needs: string;
+            /** @description Open set. How sure the catalogue is of this type's numbers - `low`, `medium` or `high`. */
+            confidence?: string;
             temperature_c: components["schemas"]["Band"];
             humidity_pct: components["schemas"]["Band"];
             soil_moisture_pct: components["schemas"]["Band"];
         };
-        SpeciesList: {
+        SpeciesPage: {
             items: components["schemas"]["Species"][];
+            next_cursor?: string;
         };
         Reading: {
             measured_at: components["schemas"]["Timestamp"];
@@ -1943,8 +2000,16 @@ export interface operations {
     listSpecies: {
         parameters: {
             query?: {
-                /** @description Filter by name (in the request's language) or Latin name. */
+                /**
+                 * @description Text to look for in the Latin name, the English common name and, where one
+                 *     exists, the name in the request's language. Names that start with the text come
+                 *     first.
+                 */
                 q?: string;
+                /** @description Page size. Each list documents its default; the maximum is 100. */
+                limit?: components["parameters"]["Limit"];
+                /** @description The `next_cursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
             };
             header?: never;
             path?: never;
@@ -1958,7 +2023,30 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SpeciesList"];
+                    "application/json": components["schemas"]["SpeciesPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSpecies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                species_key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plant type */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Species"];
                 };
             };
             default: components["responses"]["Error"];

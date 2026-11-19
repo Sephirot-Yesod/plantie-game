@@ -58,7 +58,7 @@ func TestContractRules(t *testing.T) {
 			}
 		}
 	}
-	if operations != 33 {
+	if operations != 34 {
 		t.Errorf("the contract has %d operations; update this number together with doc/API.md", operations)
 	}
 
