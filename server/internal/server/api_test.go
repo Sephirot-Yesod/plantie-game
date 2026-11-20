@@ -14,7 +14,11 @@ func TestAppConfigAndHealth(t *testing.T) {
 	c := app.Client()
 
 	c.Raw(http.MethodGet, "/healthz", nil).OK(200)
-	c.Raw(http.MethodGet, "/readyz", nil).OK(200)
+	var ready map[string]string
+	c.Raw(http.MethodGet, "/readyz", nil).OK(200).Into(&ready)
+	if ready["status"] != "ready" || ready["version"] != "test" {
+		t.Errorf("/readyz = %v", ready)
+	}
 
 	var cfg apigen.AppConfig
 	c.Do(http.MethodGet, "/app/config", nil).OK(200).Into(&cfg)

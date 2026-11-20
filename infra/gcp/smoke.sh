@@ -37,7 +37,8 @@ call() {
 }
 
 step "server is up and migrated"
-[[ "$(call GET /readyz | jq -r .status)" == "ready" ]] && ok
+ready="$(call GET /readyz)"
+[[ "$(jq -r .status <<<"$ready")" == "ready" ]] && ok "build $(jq -r '.version // "unknown"' <<<"$ready")"
 step "configuration and languages"
 locales="$(call GET /api/v1/app/config | jq '.locales | length')"
 [[ "$locales" == 5 ]] && ok "$locales languages"

@@ -298,7 +298,9 @@ POST /diagnoses {plant_id}        header: Idempotency-Key: <uuid per tap>
 | `GET /diagnosis-quota` | bearer | Free allowance |
 | `POST /diagnoses`, `GET /diagnoses`, `GET /diagnoses/{id}` | bearer | Diagnose; history; one report |
 
-Outside the contract: `GET /healthz`, `GET /readyz`, and the developer endpoints (section 7).
+Outside the contract: `GET /healthz`, `GET /readyz` (both also say which build is running),
+and the developer endpoints (section 7). On the hosted test environment only `/readyz` can
+be reached: Google's front end keeps `/healthz` to itself.
 
 ## 6. Error codes
 

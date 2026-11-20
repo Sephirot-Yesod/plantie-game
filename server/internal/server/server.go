@@ -291,7 +291,9 @@ func (a *App) healthz(w http.ResponseWriter, _ *http.Request) {
 	httpx.JSON(w, http.StatusOK, map[string]string{"status": "ok", "version": a.Deps.Version})
 }
 
-// readyz reports whether the instance can serve traffic (database reachable).
+// readyz reports whether the instance can serve traffic (database reachable), and which
+// build it is. (The build is also in /healthz, but some hosts keep that path to themselves:
+// on Cloud Run a request for /healthz never reaches the server.)
 func (a *App) readyz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
@@ -300,7 +302,7 @@ func (a *App) readyz(w http.ResponseWriter, r *http.Request) {
 		httpx.JSON(w, http.StatusServiceUnavailable, map[string]string{"status": "unavailable"})
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	httpx.JSON(w, http.StatusOK, map[string]string{"status": "ready", "version": a.Deps.Version})
 }
 
 // mountOpenAPIDocument serves the contract itself outside production, for the simulator
