@@ -76,15 +76,25 @@ func (b Brevo) Send(ctx context.Context, m Message) error {
 	if res.StatusCode >= 200 && res.StatusCode < 300 {
 		return nil
 	}
-	// Only the provider's short code goes into the error: its message can repeat the
-	// recipient's address.
 	var refusal struct {
-		Code string `json:"code"`
+		Code    string `json:"code"`
+		Message string `json:"message"`
 	}
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 2048))
 	_ = json.Unmarshal(raw, &refusal)
-	return fmt.Errorf("brevo: status %d (%s)", res.StatusCode, refusal.Code)
+	return &RefusedError{Status: res.StatusCode, Code: refusal.Code, Detail: refusal.Message}
 }
+
+// RefusedError is a refusal by the mail provider.
+type RefusedError struct {
+	Status int
+	Code   string // the provider's short code, e.g. "unauthorized"
+	// Detail is the provider's own explanation. It can repeat the recipient's address, so
+	// it is not part of Error(): show it only where the recipient is nobody's address.
+	Detail string
+}
+
+func (e *RefusedError) Error() string { return fmt.Sprintf("brevo: status %d (%s)", e.Status, e.Code) }
 
 // Reserved reports whether no mailbox can exist at an e-mail address, because its domain
 // is set aside for examples and tests (RFC 2606 and RFC 6761): example.com and its

@@ -8,6 +8,7 @@
 #   STAGE=release    infra/gcp/deploy.sh <env file>                build, migrate, deploy
 #   STAGE=public     infra/gcp/deploy.sh <env file>                open the two services to the internet
 #   STAGE=private    infra/gcp/deploy.sh <env file>                close them again
+#   STAGE=mail-check infra/gcp/deploy.sh <env file>                can the deployed server reach the mail provider?
 #   STAGE=status     infra/gcp/deploy.sh <env file>                where things stand
 #
 # Every step looks before it creates, so the script can be run again at any time.
@@ -255,7 +256,34 @@ release() {
   gc run deploy "$WEB" --region "$GCP_REGION" --image "$REGISTRY/web:$TAG" --service-account "$(sa web)" \
     --min-instances 0 --max-instances 2 --cpu 1 --memory 512Mi --concurrency 80 --timeout 60 \
     --execution-environment gen2 --ingress all >/dev/null
+
+  # Everything is deployed at this point; a failed mail check is reported, and is what the
+  # script ends with.
+  log "mail check"
+  local mail_ok=true
+  mail_check || mail_ok=false
   status
+  "$mail_ok"
+}
+
+# mail_check: can sign-in codes go out from here? Run inside Cloud Run with the deployed
+# settings (`server check-mail`): the mail provider validates the key, the sender and a
+# message, and delivers nothing. A provider may accept a key from one network and refuse it
+# from another, so this is checked where the server runs, not on the computer that deploys.
+mail_check() {
+  if [[ "$MAIL_DRIVER" != brevo ]]; then
+    echo "   MAIL_DRIVER=$MAIL_DRIVER: nothing to check"
+    return 0
+  fi
+  if gc run jobs execute "$MIGRATE" --region "$GCP_REGION" --args check-mail --wait >/dev/null 2>&1; then
+    echo "   the mail provider accepted key and sender from inside Cloud Run (nothing was delivered)"
+    return 0
+  fi
+  {
+    echo "   MAIL CHECK FAILED: sign-in codes will not reach real addresses. The provider's reason is in the job's log:"
+    echo "   gcloud logging read 'resource.type=\"cloud_run_job\" AND resource.labels.job_name=\"$MIGRATE\"' --project $GCP_PROJECT_ID --freshness 15m --limit 5 --format 'value(textPayload)'"
+  } >&2
+  return 1
 }
 
 # ---- public: open the two services to the internet -------------------------------------------
@@ -301,7 +329,8 @@ case "$STAGE" in
   release) release ;;
   public) public ;;
   private) private ;;
+  mail-check) mail_check ;;
   status) status ;;
   all) project; foundation; release ;;
-  *) echo "unknown STAGE=$STAGE (project, foundation, release, public, private, status, all)" >&2; exit 2 ;;
+  *) echo "unknown STAGE=$STAGE (project, foundation, release, public, private, mail-check, status, all)" >&2; exit 2 ;;
 esac

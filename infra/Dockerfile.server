@@ -11,6 +11,7 @@
 #
 #   server migrate up    run as a job before rolling out a new version
 #   server seed          run after migrating (translations, plant types; safe to repeat)
+#   server check-mail    ask the mail provider to validate a message; nothing is delivered
 #   server serve         the default command
 FROM golang:1.27.4-bookworm AS build
 WORKDIR /src/server

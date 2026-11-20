@@ -49,6 +49,7 @@ const usage = `usage: server <command>
   migrate status   list migrations
   seed             load translations and plant species
   sweep <name>     run one background sweep now
+  check-mail       ask the mail provider to validate a message; nothing is delivered
   version          print the build version
 `
 
@@ -76,6 +77,17 @@ func run(args []string) error {
 		return runSeed(ctx)
 	case "sweep":
 		return runSweep(ctx, args)
+	case "check-mail":
+		cfg, err := config.Load()
+		if err != nil {
+			return fmt.Errorf("configuration:\n%w", err)
+		}
+		summary, err := checkMail(ctx, cfg)
+		if err != nil {
+			return err
+		}
+		fmt.Println(summary)
+		return nil
 	case "version":
 		fmt.Println(version)
 		return nil

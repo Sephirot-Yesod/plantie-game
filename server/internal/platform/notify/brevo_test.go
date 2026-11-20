@@ -57,6 +57,11 @@ func TestBrevoSendsWhatTheProviderExpects(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "401") || !strings.Contains(err.Error(), "unauthorized") || strings.Contains(err.Error(), "ada@") {
 		t.Errorf("a refused message: %v", err)
 	}
+	// The provider's explanation is kept apart, for where it can be shown.
+	var refused *RefusedError
+	if !errors.As(err, &refused) || refused.Status != 401 || refused.Code != "unauthorized" || !strings.Contains(refused.Detail, "Key not found") {
+		t.Errorf("the refusal as a value: %+v", refused)
+	}
 	if err := (Brevo{APIKey: "k", From: "not an address", URL: server.URL}).Send(context.Background(), message); err == nil {
 		t.Error("a sender that is no address was accepted")
 	}

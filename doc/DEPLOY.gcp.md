@@ -11,6 +11,8 @@ while it is being built.
 | Simulator | https://plantie-game-dev-web-441712149570.asia-southeast1.run.app |
 | API | https://plantie-game-dev-server-441712149570.asia-southeast1.run.app/api/v1 |
 | API contract | `/api/v1/openapi.json` on the API host |
+| Access | Public since 2026-11-20. The developer tools need the tester key. |
+| AWS | Not connected. No AWS credentials, queues or endpoints exist in this project. |
 | Set up by | `infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env` |
 
 ## What it is, and what it is not
@@ -86,9 +88,10 @@ STAGE=public  infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env     # open the 
 STAGE=private infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env     # close them again
 ```
 
-Opening them takes an access control away, so it is a person's decision: an administrator
-runs `STAGE=public`, once. A release does not change who may call a service, so it stays
-open (or closed) across releases. Until it has been run, both links answer 403.
+Opening them takes an access control away, so it is the owner's decision and not part of
+a release: `STAGE=public` was run once, on 2026-11-20, when the owner asked for the site to
+be public. A release does not change who may call a service, so they stay open across
+releases. After `STAGE=private` both links answer 403.
 
 The bucket is not public at all, which is why the API hands out the profile pictures.
 
@@ -102,8 +105,13 @@ gcloud secrets versions access latest --secret plantie-gcp-dev-server-BREVO_API_
   gcloud secrets create plantie-game-dev-brevo-api-key --project plantie-game-dev --replication-policy automatic --data-file=-
 ```
 
-To check a key and a sender without mailing anyone (Brevo validates the request and drops
-the message):
+Every release ends with a **mail check run inside Cloud Run** (`server check-mail`, also
+`STAGE=mail-check`): with the deployed key and sender, Brevo validates a message and
+delivers nothing. It is run there and not on the computer that deploys because a provider
+may accept a key from one network and refuse it from another. If it fails, the release says
+so and ends with an error, with everything else deployed.
+
+The same check from a developer's computer:
 
 ```bash
 cd server && BREVO_API_KEY="$(gcloud secrets versions access latest --secret plantie-game-dev-brevo-api-key --project plantie-game-dev)" \
