@@ -78,6 +78,13 @@ type Config struct {
 	SMTPTLS      string
 	MailFrom     string
 	SMSDriver    string
+	// MAIL_DRIVER=brevo sends through Brevo's API (the provider of the plantie system).
+	// The sandbox makes Brevo check a request and drop the message. MailDailyLimit is a
+	// ceiling on e-mails a day for an environment that shares its mail account; 0 is none.
+	BrevoAPIKey    string
+	BrevoAPIURL    string
+	BrevoSandbox   bool
+	MailDailyLimit int
 
 	FreeDiagnosesPerMonth    int
 	MaxDevicesPerAccount     int
@@ -105,6 +112,9 @@ type Config struct {
 	S3SecretAccessKey  string
 	S3AutoCreateBucket bool
 	MediaPublicBaseURL string
+	// MediaServedByAPI makes the server hand out profile pictures itself, under /media,
+	// for a deployment without a public bucket or a CDN in front of it.
+	MediaServedByAPI bool
 
 	// The monitors report through AWS IoT Core; an IoT rule copies each message to an SQS
 	// queue, which this server reads (same settings as the plantie server).
@@ -209,6 +219,11 @@ func FromEnv() (*Config, error) {
 		MailFrom:     r.str("MAIL_FROM", "plantemoji <no-reply@plantemoji.local>"),
 		SMSDriver:    r.str("SMS_DRIVER", "log"),
 
+		BrevoAPIKey:    r.str("BREVO_API_KEY", ""),
+		BrevoAPIURL:    r.str("BREVO_API_URL", ""),
+		BrevoSandbox:   r.boolean("BREVO_SANDBOX", false),
+		MailDailyLimit: r.integer("MAIL_DAILY_LIMIT", 0),
+
 		FreeDiagnosesPerMonth:    r.integer("FREE_DIAGNOSES_PER_MONTH", 5),
 		MaxDevicesPerAccount:     r.integer("MAX_DEVICES_PER_ACCOUNT", 1),
 		DeviceOfflineAfter:       r.duration("DEVICE_OFFLINE_AFTER", 2*time.Hour),
@@ -235,6 +250,7 @@ func FromEnv() (*Config, error) {
 		S3SecretAccessKey:  r.str("S3_SECRET_ACCESS_KEY", ""),
 		S3AutoCreateBucket: r.boolean("S3_AUTO_CREATE_BUCKET", false),
 		MediaPublicBaseURL: strings.TrimRight(r.str("MEDIA_PUBLIC_BASE_URL", ""), "/"),
+		MediaServedByAPI:   r.boolean("MEDIA_SERVED_BY_API", false),
 
 		IoTWorkerEnabled:   r.boolean("AWS_IOT_TELEMETRY_WORKER_ENABLED", false),
 		AWSRegion:          r.str("AWS_REGION", ""),
@@ -316,8 +332,14 @@ func (c *Config) Validate() error {
 	if c.AuthPhoneEnabled && len(c.SMSAllowedCountryCodes) == 0 {
 		bad("AUTH_PHONE_ENABLED needs SMS_ALLOWED_COUNTRY_CODES (for example 1,49,86)")
 	}
-	if !slices.Contains([]string{"smtp", "log"}, c.MailDriver) {
-		bad("MAIL_DRIVER must be smtp or log (got %q)", c.MailDriver)
+	if !slices.Contains([]string{"smtp", "log", "brevo"}, c.MailDriver) {
+		bad("MAIL_DRIVER must be smtp, brevo or log (got %q)", c.MailDriver)
+	}
+	if c.MailDriver == "brevo" && c.BrevoAPIKey == "" {
+		bad("MAIL_DRIVER=brevo needs BREVO_API_KEY")
+	}
+	if c.MailDailyLimit < 0 {
+		bad("MAIL_DAILY_LIMIT must not be negative")
 	}
 	if !slices.Contains([]string{"none", "starttls", "tls"}, c.SMTPTLS) {
 		bad("SMTP_TLS must be none, starttls or tls (got %q)", c.SMTPTLS)

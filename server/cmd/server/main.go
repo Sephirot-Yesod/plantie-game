@@ -24,6 +24,7 @@ import (
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/awsiot"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/devtools"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/i18n"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/iotingest"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/blob"
@@ -31,6 +32,7 @@ import (
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/notify"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/pg"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/ratelimit"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/scheduler"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/server"
 	"github.com/Sephirot-Yesod/plantie-game/server/migrations"
@@ -170,7 +172,7 @@ func assemble(ctx context.Context, cfg *config.Config, logger *slog.Logger, data
 
 	deps := server.Deps{
 		Cfg: cfg, Log: logger, DB: database, Clock: clk, Catalog: catalog,
-		Notifier: tools.WrapNotifier(newNotifier(cfg, logger)),
+		Notifier: tools.WrapNotifier(newNotifier(cfg, logger, &ratelimit.Limiter{DB: database, Clock: clk})),
 		Version:  version,
 	}
 	// The way to the monitors: AWS IoT's data endpoint, or the developer tools' stand-in.
@@ -205,14 +207,27 @@ func assemble(ctx context.Context, cfg *config.Config, logger *slog.Logger, data
 	return app, runner, nil
 }
 
-func newNotifier(cfg *config.Config, logger *slog.Logger) notify.Notifier {
+func newNotifier(cfg *config.Config, logger *slog.Logger, limiter *ratelimit.Limiter) notify.Notifier {
 	logDriver := notify.Log{Logger: logger}
 	router := notify.Router{Email: logDriver, SMS: logDriver}
-	if cfg.MailDriver == "smtp" {
+	switch cfg.MailDriver {
+	case "smtp":
 		router.Email = notify.SMTP{
 			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword,
 			TLS: cfg.SMTPTLS, From: cfg.MailFrom, Timeout: 5 * time.Second,
 		}
+	case "brevo":
+		var email notify.Notifier = notify.Brevo{APIKey: cfg.BrevoAPIKey, From: cfg.MailFrom, URL: cfg.BrevoAPIURL, Sandbox: cfg.BrevoSandbox}
+		if cfg.MailDailyLimit > 0 {
+			// A ceiling for an environment that shares its mail account with another product.
+			rule := ratelimit.Rule{Max: cfg.MailDailyLimit, Window: 24 * time.Hour}
+			email = notify.Limited{Next: email, Allow: func(ctx context.Context) error {
+				return limiter.Allow(ctx, "mail:total", rule, httpx.CodeRateLimited)
+			}}
+		}
+		// A real provider is never asked to mail an address that cannot exist: it would
+		// bounce, and test addresses are the normal case in a test environment.
+		router.Email = notify.SkipReserved{Next: email, Log: logger}
 	}
 	return router
 }

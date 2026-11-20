@@ -86,8 +86,14 @@ picture="$(mktemp)"
 # A 64x64 green PNG.
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAT0lEQVR42u3PQQkAAAgEsMtpEoMZ0Ai+hcEKLD31WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQELguHEGFpmPolpQAAAABJRU5ErkJggg==' | base64 --decode > "$picture"
 status="$(curl -sS --max-time 40 -o "$picture.out" -w '%{http_code}' -X PUT -H "$IAM_HEADER" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: image/png' --data-binary "@$picture" "$BASE/api/v1/me/avatar")"
-if [[ "$status" == 200 ]]; then ok "$(jq -r '.avatar_url // "stored"' "$picture.out")"; else echo "not stored (status $status: $(head -c 200 "$picture.out"))"; fi
+[[ "$status" == 200 ]] || fail "not stored: status $status: $(head -c 200 "$picture.out")"
+shown="$(jq -r '.user.avatar_url // empty' "$picture.out")"
 rm -f "$picture" "$picture.out"
+[[ -n "$shown" ]] || fail "stored, but the account has no avatar_url"
+# The address the app would load it from must answer with a picture.
+fetched="$(curl -sS --max-time 40 -o /dev/null -w '%{http_code} %{content_type}' -H "$IAM_HEADER" "$shown")"
+[[ "$fetched" == "200 image/jpeg" ]] || fail "stored, but $shown answers $fetched"
+ok "stored and served"
 
 echo
 echo "SMOKE TEST PASSED against $BASE"

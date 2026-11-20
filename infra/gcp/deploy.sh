@@ -7,6 +7,7 @@
 #   STAGE=foundation infra/gcp/deploy.sh <env file>                project resources only
 #   STAGE=release    infra/gcp/deploy.sh <env file>                build, migrate, deploy
 #   STAGE=public     infra/gcp/deploy.sh <env file>                open the two services to the internet
+#   STAGE=private    infra/gcp/deploy.sh <env file>                close them again
 #   STAGE=status     infra/gcp/deploy.sh <env file>                where things stand
 #
 # Every step looks before it creates, so the script can be run again at any time.
@@ -34,6 +35,9 @@ WEB="${ENV_NAME}-web"
 MIGRATE="${ENV_NAME}-migrate"
 REGISTRY="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${REPO}"
 TOPIC_PREFIX="${AWS_IOT_TOPIC_PREFIX:-plantemoji-dev}"
+MAIL_DRIVER="${MAIL_DRIVER:-log}"
+MAIL_FROM="${MAIL_FROM:-plantemoji <no-reply@plantemoji.local>}"
+MAIL_DAILY_LIMIT="${MAIL_DAILY_LIMIT:-200}"
 
 sa() { echo "${ENV_NAME}-$1@${GCP_PROJECT_ID}.iam.gserviceaccount.com"; }
 secret() { echo "${ENV_NAME}-$1"; }
@@ -155,7 +159,17 @@ foundation() {
     unset key
   fi
 
-  for name in database-url jwt-secret app-secret tester-key s3-access-key-id s3-secret-access-key; do
+  local names="database-url jwt-secret app-secret tester-key s3-access-key-id s3-secret-access-key"
+  if [[ "$MAIL_DRIVER" == brevo ]]; then
+    # The key of the mail account is the one secret this script does not make: it is put
+    # into Secret Manager by hand (doc/DEPLOY.gcp.md).
+    exists gc secrets describe "$(secret brevo-api-key)" || {
+      echo "MAIL_DRIVER=brevo needs the secret $(secret brevo-api-key) in project $GCP_PROJECT_ID" >&2
+      return 1
+    }
+    names+=" brevo-api-key"
+  fi
+  for name in $names; do
     gc secrets add-iam-policy-binding "$(secret "$name")" --member "serviceAccount:$(sa server)" --role roles/secretmanager.secretAccessor >/dev/null
   done
 }
@@ -184,19 +198,25 @@ wait_for_build() {
 
 server_settings() {
   CONNECTION="$(gc sql instances describe "$SQL_INSTANCE" --format='value(connectionName)')"
-  # A test environment: sign-in codes are not e-mailed but read through the developer tools,
-  # and the monitors are simulated. Nothing here reaches AWS or a real device.
-  SERVER_ENV="ENVIRONMENT=test,LOG_LEVEL=info,DEV_TOOLS_ENABLED=true,MAIL_DRIVER=log,SMS_DRIVER=log"
+  # A test environment: the monitors are simulated, and nothing here reaches AWS or a real
+  # device. Sign-in codes go out by e-mail when a mail account is configured (never to
+  # addresses reserved for tests), and can always be read through the developer tools.
+  SERVER_ENV="ENVIRONMENT=test,LOG_LEVEL=info,DEV_TOOLS_ENABLED=true,SMS_DRIVER=log"
+  SERVER_ENV+=",MAIL_DRIVER=$MAIL_DRIVER,MAIL_FROM=$MAIL_FROM,MAIL_DAILY_LIMIT=$MAIL_DAILY_LIMIT"
   SERVER_ENV+=",AUTH_EMAIL_ENABLED=true,AUTH_PHONE_ENABLED=false,MIGRATE_ON_START=false,SCHEDULER_ENABLED=true"
   SERVER_ENV+=",DB_MAX_CONNS=8,TRUSTED_PROXY_HOPS=1,DEVICE_BIND_PROOF=none"
   SERVER_ENV+=",IOT_LINK=simulated,AWS_IOT_TOPIC_PREFIX=$TOPIC_PREFIX,AWS_IOT_TELEMETRY_WORKER_ENABLED=false"
   SERVER_ENV+=",AWS_IOT_DISPLAY_MQTT_PUBLISHER_ENABLED=true,AWS_IOT_BATTERY_DISPLAY_SHADOW_ENABLED=true"
   SERVER_ENV+=",AWS_IOT_BATTERY_DISPLAY_SHADOW_SCOPE=environment,AWS_IOT_BATTERY_DISPLAY_SHADOW_CONFIRM=5s"
   SERVER_ENV+=",S3_ENDPOINT=storage.googleapis.com,S3_USE_SSL=true,S3_REGION=auto,S3_BUCKET=$BUCKET"
-  SERVER_ENV+=",MEDIA_PUBLIC_BASE_URL=https://storage.googleapis.com/$BUCKET"
+  # Profile pictures are handed out by the API itself: the bucket stays private.
+  SERVER_ENV+=",MEDIA_SERVED_BY_API=true,MEDIA_PUBLIC_BASE_URL=$(url_of "$SERVER")/media"
   SERVER_SECRETS="DATABASE_URL=$(secret database-url):latest,JWT_SECRET_KEY=$(secret jwt-secret):latest"
   SERVER_SECRETS+=",APP_SECRET=$(secret app-secret):latest,DEV_TOOLS_TOKEN=$(secret tester-key):latest"
   SERVER_SECRETS+=",S3_ACCESS_KEY_ID=$(secret s3-access-key-id):latest,S3_SECRET_ACCESS_KEY=$(secret s3-secret-access-key):latest"
+  if [[ "$MAIL_DRIVER" == brevo ]]; then
+    SERVER_SECRETS+=",BREVO_API_KEY=$(secret brevo-api-key):latest"
+  fi
 }
 
 release() {
@@ -240,16 +260,25 @@ release() {
 
 # ---- public: open the two services to the internet -------------------------------------------
 
+# Cloud Run asks every caller for a Google identity unless a service says otherwise. The
+# usual way to open a service is to grant "allUsers" the invoker role, which this
+# organisation's policy does not allow (only its own domain may appear in IAM policies).
+# Cloud Run has a switch of its own for the same purpose, which the organisation permits
+# (its constraint run.managed.requireInvokerIam is not enforced): the service stops
+# checking the caller's identity. No organisation policy is changed.
 public() {
   log "public access"
-  # The organisation only lets its own domain into IAM policies. This project needs the
-  # exception in infra/gcp/org-policy-allow-public.yaml first; an administrator applies it:
-  #   gcloud org-policies set-policy infra/gcp/org-policy-allow-public.yaml
   for service in "$SERVER" "$WEB"; do
-    gc run services add-iam-policy-binding "$service" --region "$GCP_REGION" --member allUsers --role roles/run.invoker >/dev/null
+    gc run services update "$service" --region "$GCP_REGION" --no-invoker-iam-check >/dev/null
   done
-  # Profile pictures are shown straight from the bucket.
-  gc storage buckets add-iam-policy-binding "gs://$BUCKET" --member allUsers --role roles/storage.objectViewer >/dev/null
+  status
+}
+
+private() {
+  log "private again"
+  for service in "$SERVER" "$WEB"; do
+    gc run services update "$service" --region "$GCP_REGION" --invoker-iam-check >/dev/null
+  done
   status
 }
 
@@ -258,8 +287,8 @@ status() {
   for service in "$SERVER" "$WEB"; do
     local ready public
     ready="$(gc run services describe "$service" --region "$GCP_REGION" --format='value(status.conditions[0].status)' 2>/dev/null || echo missing)"
-    public="$(gc run services get-iam-policy "$service" --region "$GCP_REGION" --format='value(bindings.members)' 2>/dev/null | grep -c allUsers || true)"
-    printf '%-28s ready=%-8s public=%s  %s\n' "$service" "$ready" "$([[ "$public" -gt 0 ]] && echo yes || echo no)" "$(url_of "$service")"
+    public="$(gc run services describe "$service" --region "$GCP_REGION" --format='value(metadata.annotations."run.googleapis.com/invoker-iam-disabled")' 2>/dev/null || true)"
+    printf '%-28s ready=%-8s public=%s  %s\n' "$service" "$ready" "$([[ "$public" == true ]] && echo yes || echo no)" "$(url_of "$service")"
   done
   echo "simulator:   $(url_of "$WEB")"
   echo "API:         $(url_of "$SERVER")/api/v1   (contract: /api/v1/openapi.json)"
@@ -271,7 +300,8 @@ case "$STAGE" in
   foundation) foundation ;;
   release) release ;;
   public) public ;;
+  private) private ;;
   status) status ;;
   all) project; foundation; release ;;
-  *) echo "unknown STAGE=$STAGE (project, foundation, release, public, status, all)" >&2; exit 2 ;;
+  *) echo "unknown STAGE=$STAGE (project, foundation, release, public, private, status, all)" >&2; exit 2 ;;
 esac

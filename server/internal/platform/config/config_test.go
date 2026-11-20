@@ -88,6 +88,9 @@ func TestValidateRefusesUnsafeConfigurations(t *testing.T) {
 			c.AWSRegion, c.IoTDataEndpoint = "eu-central-1", "x-ats.iot.eu-central-1.amazonaws.com"
 		}, "must be empty"},
 		{"no attempts", func(c *Config) { c.DisplayMaxAttempts = 0 }, "AWS_IOT_DISPLAY_MQTT_MAX_ATTEMPTS"},
+		{"an unknown mail driver", func(c *Config) { c.MailDriver = "sendmail" }, "MAIL_DRIVER"},
+		{"brevo without a key", func(c *Config) { c.MailDriver = "brevo" }, "BREVO_API_KEY"},
+		{"a negative mail ceiling", func(c *Config) { c.MailDailyLimit = -1 }, "MAIL_DAILY_LIMIT"},
 
 		{"production: dev tools", func(c *Config) { c.Environment = EnvProduction; c.DevToolsEnabled = true; c.DevToolsToken = "t" }, "DEV_TOOLS_ENABLED"},
 		{"production: example secrets", func(c *Config) {

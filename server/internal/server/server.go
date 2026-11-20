@@ -195,6 +195,9 @@ func New(d Deps) (*App, error) {
 	root.Handle(APIPrefix+"/", validate(apiMux))
 	root.HandleFunc("GET /healthz", app.healthz)
 	root.HandleFunc("GET /readyz", app.readyz)
+	if d.Cfg.MediaServedByAPI {
+		root.HandleFunc("GET /media/{key...}", app.media)
+	}
 	if !d.Cfg.IsProduction() {
 		if err := app.mountOpenAPIDocument(root); err != nil {
 			return nil, err
