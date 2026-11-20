@@ -28,6 +28,15 @@ func (q *Queries) DeleteMessage(ctx context.Context, arg DeleteMessageParams) (i
 	return result.RowsAffected(), nil
 }
 
+const deleteSettingsByPrefix = `-- name: DeleteSettingsByPrefix :exec
+DELETE FROM settings WHERE starts_with(key, $1::text)
+`
+
+func (q *Queries) DeleteSettingsByPrefix(ctx context.Context, prefix string) error {
+	_, err := q.db.Exec(ctx, deleteSettingsByPrefix, prefix)
+	return err
+}
+
 const deleteStaleSeedMessages = `-- name: DeleteStaleSeedMessages :execrows
 DELETE FROM i18n_messages
 WHERE locale = $1
@@ -58,6 +67,23 @@ func (q *Queries) GetSetting(ctx context.Context, key string) (json.RawMessage, 
 	var value json.RawMessage
 	err := row.Scan(&value)
 	return value, err
+}
+
+const insertSettingIfAbsent = `-- name: InsertSettingIfAbsent :exec
+INSERT INTO settings (key, value, updated_at)
+VALUES ($1, $2, $3::timestamptz)
+ON CONFLICT (key) DO NOTHING
+`
+
+type InsertSettingIfAbsentParams struct {
+	Key   string
+	Value json.RawMessage
+	Now   time.Time
+}
+
+func (q *Queries) InsertSettingIfAbsent(ctx context.Context, arg InsertSettingIfAbsentParams) error {
+	_, err := q.db.Exec(ctx, insertSettingIfAbsent, arg.Key, arg.Value, arg.Now)
+	return err
 }
 
 const listLocales = `-- name: ListLocales :many
@@ -122,6 +148,18 @@ func (q *Queries) ListMessages(ctx context.Context) ([]ListMessagesRow, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockSetting = `-- name: LockSetting :one
+SELECT value FROM settings WHERE key = $1 FOR UPDATE
+`
+
+// Read in order to change: the row stays locked until the transaction ends.
+func (q *Queries) LockSetting(ctx context.Context, key string) (json.RawMessage, error) {
+	row := q.db.QueryRow(ctx, lockSetting, key)
+	var value json.RawMessage
+	err := row.Scan(&value)
+	return value, err
 }
 
 const putSetting = `-- name: PutSetting :exec

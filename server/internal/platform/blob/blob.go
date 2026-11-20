@@ -5,7 +5,9 @@ package blob
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"sync"
 
@@ -15,11 +17,25 @@ import (
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 )
 
-// Store saves and removes objects by key.
+// Store saves, reads and removes objects by key.
 type Store interface {
 	Put(ctx context.Context, key string, data []byte, contentType string) error
+	// Get reads an object back; ErrNotFound when there is none under the key.
+	Get(ctx context.Context, key string) (*Object, error)
 	Delete(ctx context.Context, key string) error
 }
+
+// Object is a stored file.
+type Object struct {
+	Data        []byte
+	ContentType string
+}
+
+// ErrNotFound means there is no object under the key.
+var ErrNotFound = errors.New("blob: no such object")
+
+// maxObjectBytes bounds what Get reads into memory. Profile pictures are far smaller.
+const maxObjectBytes = 8 << 20
 
 // PublicPrefix is the key prefix whose objects are readable by anyone with the URL.
 const PublicPrefix = "avatars/"
@@ -75,6 +91,30 @@ func (s *S3) Put(ctx context.Context, key string, data []byte, contentType strin
 	return err
 }
 
+// Get implements Store.
+func (s *S3) Get(ctx context.Context, key string) (*Object, error) {
+	obj, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, err
+	}
+	defer obj.Close()
+	info, err := obj.Stat()
+	if err != nil {
+		if code := minio.ToErrorResponse(err).Code; code == "NoSuchKey" || code == "NotFound" {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+	if info.Size > maxObjectBytes {
+		return nil, fmt.Errorf("object %s is too large to read (%d bytes)", key, info.Size)
+	}
+	data, err := io.ReadAll(io.LimitReader(obj, maxObjectBytes))
+	if err != nil {
+		return nil, err
+	}
+	return &Object{Data: data, ContentType: info.ContentType}, nil
+}
+
 // Delete implements Store. Deleting a missing object is not an error.
 func (s *S3) Delete(ctx context.Context, key string) error {
 	return s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{})
@@ -84,17 +124,30 @@ func (s *S3) Delete(ctx context.Context, key string) error {
 type Memory struct {
 	mu      sync.Mutex
 	Objects map[string][]byte
+	types   map[string]string
 }
 
 // NewMemory returns an empty in-memory store.
-func NewMemory() *Memory { return &Memory{Objects: map[string][]byte{}} }
+func NewMemory() *Memory { return &Memory{Objects: map[string][]byte{}, types: map[string]string{}} }
 
 // Put implements Store.
-func (m *Memory) Put(_ context.Context, key string, data []byte, _ string) error {
+func (m *Memory) Put(_ context.Context, key string, data []byte, contentType string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.Objects[key] = append([]byte(nil), data...)
+	m.types[key] = contentType
 	return nil
+}
+
+// Get implements Store.
+func (m *Memory) Get(_ context.Context, key string) (*Object, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	data, ok := m.Objects[key]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return &Object{Data: append([]byte(nil), data...), ContentType: m.types[key]}, nil
 }
 
 // Delete implements Store.
@@ -105,8 +158,8 @@ func (m *Memory) Delete(_ context.Context, key string) error {
 	return nil
 }
 
-// Get returns a stored object.
-func (m *Memory) Get(key string) ([]byte, bool) {
+// Bytes returns what is stored under a key, for tests.
+func (m *Memory) Bytes(key string) ([]byte, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	data, ok := m.Objects[key]

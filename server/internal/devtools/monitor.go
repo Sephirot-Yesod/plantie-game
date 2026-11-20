@@ -12,6 +12,7 @@ import (
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/display"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/pg"
 )
 
@@ -32,6 +33,21 @@ func (h *handlers) monitorState(w http.ResponseWriter, r *http.Request) error {
 	serial := r.PathValue("serial")
 	after, _ := strconv.Atoi(r.URL.Query().Get("after"))
 	cfg := h.t.cfg
+	// With the stand-in there is no network between server and monitor, so nothing is gained
+	// by waiting for the background senders: do now what is due. It also keeps a hosted test
+	// environment working where the process only gets CPU while it handles a request.
+	if cfg.IoTLink == config.IoTLinkSimulated {
+		if _, err := h.app.Display.DeliverDue(r.Context(), 20); err != nil {
+			return httpx.Internal(err)
+		}
+		if _, err := h.app.Display.SyncShadows(r.Context(), 20); err != nil {
+			return httpx.Internal(err)
+		}
+	}
+	messages, err := h.t.cloud.Published(r.Context(), display.DisplayTopic(cfg.IoTTopicPrefix, serial), after)
+	if err != nil {
+		return httpx.Internal(err)
+	}
 	out := map[string]any{
 		"serial":      serial,
 		"link":        cfg.IoTLink,
@@ -40,7 +56,7 @@ func (h *handlers) monitorState(w http.ResponseWriter, r *http.Request) error {
 		"shadow_name": cfg.DisplayShadowName(),
 		"publisher":   cfg.DisplayPublisherEnabled && h.app.Display.Link != nil,
 		"shadows":     cfg.DisplayShadowFor(serial) && h.app.Display.Link != nil,
-		"messages":    h.t.cloud.Published(display.DisplayTopic(cfg.IoTTopicPrefix, serial), after),
+		"messages":    messages,
 	}
 	doc, err := h.t.cloud.Shadow(r.Context(), serial, cfg.DisplayShadowName())
 	switch {
@@ -132,7 +148,7 @@ func (h *handlers) reportShadow(w http.ResponseWriter, r *http.Request) error {
 	if body.Reported == nil {
 		return httpx.InvalidField("reported", "is required")
 	}
-	if err := h.t.cloud.Report(r.PathValue("serial"), h.t.cfg.DisplayShadowName(), body.Reported); err != nil {
+	if err := h.t.cloud.Report(r.Context(), r.PathValue("serial"), h.t.cfg.DisplayShadowName(), body.Reported); err != nil {
 		return httpx.Internal(err)
 	}
 	return h.monitorState(w, r)

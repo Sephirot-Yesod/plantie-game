@@ -245,7 +245,7 @@ Designed so that they add tables and packages without reshaping what exists:
 | M4 | Catalogue, cart, addresses, pricing | Locale handling, admin-editable text |
 | M5 | Orders and payment (provider interface, test provider first) | `events`, sweeps (15-minute auto-close) |
 | M6 | Admin console, full data lifecycle | Purge registry, `settings`, `i18n_messages.source = 'admin'` |
-| M7 | Real payment provider, cloud deployment | `infra/Dockerfile`, health and readiness endpoints |
+| M7 | Real payment provider, cloud deployment | `infra/Dockerfile.server`, health and readiness endpoints. A **test** environment already runs on Google Cloud (Cloud Run, Cloud SQL; `infra/gcp`, [`DEPLOY.gcp.md`](DEPLOY.gcp.md)), with developer tools and simulated monitors; that document lists what a real environment needs instead. |
 
 ## 10. Differences from plantie, on purpose
 

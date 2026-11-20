@@ -12,6 +12,8 @@ const backend = (process.env.BACKEND_URL ?? "http://127.0.0.1:8400").replace(/\/
 const repoRoot = path.join(__dirname, "..");
 
 const config: NextConfig = {
+  // The container image (infra/Dockerfile.web) is built as a self-contained server.
+  output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   turbopack: { root: repoRoot },
   outputFileTracingRoot: repoRoot,
   devIndicators: false,

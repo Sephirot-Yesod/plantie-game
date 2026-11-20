@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/server"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/testkit"
 )
@@ -246,7 +247,7 @@ func TestAvatarUpload(t *testing.T) {
 		t.Fatalf("avatar_url = %v", me.User.AvatarUrl)
 	}
 	key := strings.TrimPrefix(*me.User.AvatarUrl, "https://media.example.test/")
-	stored, ok := app.Blobs.Get(key)
+	stored, ok := app.Blobs.Bytes(key)
 	if !ok {
 		t.Fatalf("nothing stored under %s", key)
 	}
@@ -286,5 +287,61 @@ func TestAvatarUpload(t *testing.T) {
 	c.Do(http.MethodDelete, "/me/avatar", nil).OK(200).Into(&removed)
 	if removed.User.AvatarUrl != nil || app.Blobs.Len() != 0 {
 		t.Errorf("after delete: url=%v objects=%d", removed.User.AvatarUrl, app.Blobs.Len())
+	}
+}
+
+// Without a public bucket or a CDN, the server hands the pictures out itself.
+func TestProfilePicturesCanBeServedByTheAPI(t *testing.T) {
+	app := testkit.NewApp(t, testkit.WithConfig(func(c *config.Config) {
+		c.MediaServedByAPI, c.MediaPublicBaseURL = true, "https://api.example.test/media"
+	}))
+	c := app.Client()
+	c.SignIn("")
+	c.Header.Set("Content-Type", "image/jpeg")
+	var me apigen.Me
+	c.Do(http.MethodPut, "/me/avatar", jpegWithOrientation(t, 640, 480, 1)).OK(200).Into(&me)
+	c.Header.Del("Content-Type")
+	if me.User.AvatarUrl == nil || !strings.HasPrefix(*me.User.AvatarUrl, "https://api.example.test/media/avatars/") {
+		t.Fatalf("avatar_url = %v", me.User.AvatarUrl)
+	}
+	path := strings.TrimPrefix(*me.User.AvatarUrl, "https://api.example.test")
+
+	// Anyone with the address gets the picture, as from a bucket: no sign-in needed.
+	anyone := app.Client()
+	res := anyone.Raw(http.MethodGet, path, nil).OK(200)
+	img, format, err := image.Decode(bytes.NewReader(res.Body))
+	if err != nil || format != "jpeg" || img.Bounds().Dx() != 512 {
+		t.Fatalf("served picture: %v (%s)", err, format)
+	}
+	if got := res.Header.Get("Content-Type"); got != "image/jpeg" {
+		t.Errorf("Content-Type = %q", got)
+	}
+	if got := res.Header.Get("Cache-Control"); !strings.Contains(got, "immutable") {
+		t.Errorf("Cache-Control = %q", got)
+	}
+	if res.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Error("the picture may be sniffed as something else")
+	}
+
+	// Nothing else can be fetched this way: not a picture that does not exist, not another
+	// kind of key, not a path that climbs out.
+	other := "/media/avatars/" + c.UserID.String() + "/" + c.UserID.String() + ".jpg"
+	for _, bad := range []string{other, "/media/avatars/x.jpg", "/media/reports/secret.pdf", "/media/avatars/../../etc/passwd", "/media/"} {
+		if status := anyone.Raw(http.MethodGet, bad, nil).Status; status != 404 {
+			t.Errorf("GET %s = %d, want 404", bad, status)
+		}
+	}
+	// Removing the picture removes it here too.
+	c.Do(http.MethodDelete, "/me/avatar", nil).OK(200)
+	if status := anyone.Raw(http.MethodGet, path, nil).Status; status != 404 {
+		t.Errorf("after deleting the picture: %d", status)
+	}
+}
+
+// By default the pictures come from the bucket, and the server has no such route.
+func TestTheAPIServesNoPicturesUnlessAsked(t *testing.T) {
+	app := testkit.NewApp(t)
+	if status := app.Client().Raw(http.MethodGet, "/media/avatars/x/y.jpg", nil).Status; status != 404 {
+		t.Errorf("GET /media without MEDIA_SERVED_BY_API = %d", status)
 	}
 }

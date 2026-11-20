@@ -73,7 +73,11 @@ func syncShadows(app *testkit.App) int {
 func received(app *testkit.App, serial string) []display.Command {
 	app.T.Helper()
 	var out []display.Command
-	for _, m := range app.Cloud.Published(display.DisplayTopic(app.Cfg.IoTTopicPrefix, serial), 0) {
+	published, err := app.Cloud.Published(context.Background(), display.DisplayTopic(app.Cfg.IoTTopicPrefix, serial), 0)
+	if err != nil {
+		app.T.Fatal(err)
+	}
+	for _, m := range published {
 		var cmd display.Command
 		if err := json.Unmarshal(m.Payload, &cmd); err != nil {
 			app.T.Fatal(err)
@@ -369,7 +373,7 @@ func answer(app *testkit.App, serial string, desired map[string]any, status, cod
 		"ble_command", "source_ts", "evaluated_ts", "evaluation_id", "result_kind", "revision"} {
 		echo[key] = desired[key]
 	}
-	if err := app.Cloud.Report(serial, app.Cfg.DisplayShadowName(), map[string]any{"display": echo, "apply_result": result}); err != nil {
+	if err := app.Cloud.Report(context.Background(), serial, app.Cfg.DisplayShadowName(), map[string]any{"display": echo, "apply_result": result}); err != nil {
 		app.T.Fatal(err)
 	}
 }

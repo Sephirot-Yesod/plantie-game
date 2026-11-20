@@ -33,6 +33,15 @@ make e2e           # acceptance journeys against a freshly built binary and data
 make qa            # the full gate; run it before saying work is done
 ```
 
+A hosted test environment runs on Google Cloud (`doc/DEPLOY.gcp.md`). Release it with
+`STAGE=release infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env`. The script names its
+project on every call: the machine's default `gcloud` project belongs to another product
+and must never be used or changed. A release never applies organisation policies or takes
+access controls away, and an agent does neither on its own initiative: `STAGE=public` and
+the like are run only when the owner asks for exactly that. That
+environment sends real e-mail through the plantie system's Brevo account: use addresses
+under `example.test` for anything automated (they are never mailed).
+
 One test: `cd server && TEST_DATABASE_URL='postgres://plantie:plantie@localhost:5464/postgres?sslmode=disable' go test -tags devtools -run TestName ./internal/server/`.
 Without `TEST_DATABASE_URL`, database tests skip.
 
@@ -58,7 +67,8 @@ Without `TEST_DATABASE_URL`, database tests skip.
   row before the device row.
 - **New table with `user_id`:** add it to a purger in `internal/server/purge.go`.
 - **Developer endpoints** live in `internal/devtools` behind the `devtools` build tag and
-  are never part of the OpenAPI contract.
+  are never part of the OpenAPI contract. What they remember goes in the `settings` table
+  (`shared.go`), never in the memory of the process: a hosted server can run as several.
 - **Nothing reaches a real monitor by accident.** What the server sends goes through
   `display.Link`. Tests use `testkit.App.Cloud`, local runs `IOT_LINK=simulated`; never run
   the server or a test with real AWS credentials or against plantie's topic prefixes. A

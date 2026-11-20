@@ -9,7 +9,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { loadAppConfig, registerInstallation, syncData } from "@/lib/actions";
-import { devStateStore, loadDevState } from "@/lib/api/dev";
+import { devStateStore, hydrateTesterKey, loadDevState, setTesterKey, testerKeyStore } from "@/lib/api/dev";
 import { loadBundle } from "@/lib/i18n";
 import { hydrateLab, labStore, patchDevice, syncRemote } from "@/lib/lab";
 import { reportNow } from "@/lib/monitor";
@@ -98,6 +98,64 @@ function PanelNav() {
   );
 }
 
+// A hosted simulator does not carry the key for the developer endpoints (reading sign-in
+// codes, virtual monitors, the clock). It is typed here once and kept in this browser.
+function TesterKeyBar() {
+  const state = useStore(testerKeyStore);
+  const [value, setValue] = useState("");
+  const [open, setOpen] = useState(false);
+  if (!state.required) return null;
+
+  const asking = !state.present || state.rejected || open;
+  function submit() {
+    if (!value.trim()) return;
+    setTesterKey(value);
+    setValue("");
+    setOpen(false);
+    void loadDevState().catch(() => undefined);
+    void syncRemote();
+  }
+  if (!asking) {
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-stone-600" data-testid="tester-key-bar">
+        <Chip tone="green">tester key set</Chip>
+        <button className="text-lime-700 underline" onClick={() => setOpen(true)}>
+          change
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-stone-700" data-testid="tester-key-bar">
+      <p className="font-semibold text-stone-800">{state.rejected ? "The server did not accept that tester key." : "This test site needs a tester key."}</p>
+      <p className="mt-1">
+        The phone works without it, but the Device Lab, the Dev Tools and the helper that fills in sign-in codes do not. Ask whoever runs this test
+        environment for the key; it is kept in this browser only.
+      </p>
+      <form
+        className="mt-3 flex flex-wrap items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <input
+          type="password"
+          autoComplete="off"
+          aria-label="Tester key"
+          placeholder="Tester key"
+          className="w-72 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-sm outline-none focus:border-lime-600"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <button type="submit" className="rounded-lg border border-lime-700 bg-lime-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-40" disabled={!value.trim()}>
+          Use this key
+        </button>
+      </form>
+    </div>
+  );
+}
+
 // Launch work happens once per page load, also under React's development double-mount.
 let launched = false;
 
@@ -107,6 +165,7 @@ export function AppRoot({ children }: { children: ReactNode }) {
   useEffect(() => {
     hydrateState();
     hydrateLab();
+    hydrateTesterKey();
     setReady(true);
     if (launched) return;
     launched = true;
@@ -131,6 +190,7 @@ export function AppRoot({ children }: { children: ReactNode }) {
         </div>
         <main className="w-full min-w-0 flex-1 pb-10">
           <PanelNav />
+          <TesterKeyBar />
           {children}
         </main>
       </div>

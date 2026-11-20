@@ -1,0 +1,10 @@
+# Keep container build contexts small and free of local secrets.
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+web/.next
+server/tmp
+doc
+*.gif

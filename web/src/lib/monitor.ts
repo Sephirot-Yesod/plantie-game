@@ -178,7 +178,7 @@ export async function monitorTick(serial: string): Promise<boolean> {
 // shadow writer every two seconds, and it looks for the monitor's answer some seconds
 // later. So the firmware loop runs a few times, then once more for the final state.
 const watchers: Record<string, number> = {};
-const LOOK_AFTER_MS = [500, 1300, 2600, 4500, 8000];
+const LOOK_AFTER_MS = [500, 1300, 2600, 4500, 8000, 12000];
 
 export function watchMonitor(serial: string): void {
   const run = (watchers[serial] = (watchers[serial] ?? 0) + 1);

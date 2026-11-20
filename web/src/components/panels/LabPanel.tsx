@@ -302,7 +302,7 @@ function DeviceCard({ device }: { device: LabDevice }) {
         <span className="text-stone-600">Upload as</span>
         {(
           [
-            ["iot", "the monitor, through AWS IoT (what the hardware does)"],
+            ["iot", "the monitor's own messages (what the hardware sends through AWS IoT; a stand-in receives them here)"],
             ["app", "an app over HTTP (bearer token)"],
             ["device", "a device over HTTP (X-Device-Key)"],
           ] as [UploadPath, string][]

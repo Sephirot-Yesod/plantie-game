@@ -2,11 +2,16 @@
 #
 #   docker build -f infra/Dockerfile.server -t plantie-game-server .
 #
-# The image holds one static binary. It contains NO developer tools: those exist only in
-# binaries built with `-tags devtools` (see `make run`), which this file never does.
+# The image holds one static binary. Built as above it contains NO developer tools: those
+# exist only in binaries built with `-tags devtools`.
+#
+# A test environment with simulated hardware (infra/gcp) builds with
+# `--build-arg GO_TAGS=devtools`. Never do that for an image that goes to production; the
+# server would refuse DEV_TOOLS_ENABLED there anyway.
 #
 #   server migrate up    run as a job before rolling out a new version
 #   server seed          run after migrating (translations, plant types; safe to repeat)
+#   server check-mail    ask the mail provider to validate a message; nothing is delivered
 #   server serve         the default command
 FROM golang:1.27.4-bookworm AS build
 WORKDIR /src/server
@@ -14,7 +19,8 @@ COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ ./
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server ./cmd/server
+ARG GO_TAGS=""
+RUN CGO_ENABLED=0 go build -tags "${GO_TAGS}" -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server ./cmd/server
 
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/server /server

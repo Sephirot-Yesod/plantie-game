@@ -45,3 +45,15 @@ SELECT value FROM settings WHERE key = @key;
 INSERT INTO settings (key, value, updated_at)
 VALUES (@key, @value, @now::timestamptz)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = EXCLUDED.updated_at;
+
+-- name: InsertSettingIfAbsent :exec
+INSERT INTO settings (key, value, updated_at)
+VALUES (@key, @value, @now::timestamptz)
+ON CONFLICT (key) DO NOTHING;
+
+-- name: LockSetting :one
+-- Read in order to change: the row stays locked until the transaction ends.
+SELECT value FROM settings WHERE key = @key FOR UPDATE;
+
+-- name: DeleteSettingsByPrefix :exec
+DELETE FROM settings WHERE starts_with(key, @prefix::text);

@@ -55,7 +55,8 @@ export function GuidePanel() {
             Phone, Monitor tab: <b>Bind Device Now</b> → tap the device that was &quot;found&quot;.
           </>,
           <>
-            Enter an e-mail address, <b>Send code</b>, then use the purple test helper to fill in the code (or read it in {tools} or Mailpit) and press{" "}
+            Enter an e-mail address, <b>Send code</b>, then use the purple test helper to fill in the code (or read it in {tools}; a local setup also
+            shows it in Mailpit, and the hosted site e-mails it to a real address) and press{" "}
             <b>Connect &amp; Register</b>.
           </>,
           <>The success screen shows +100 points. Enter plant home.</>,
