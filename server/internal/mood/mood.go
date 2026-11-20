@@ -80,6 +80,11 @@ var emoji = map[string]string{
 	Peaceful:    "😌",
 }
 
+// FaceFile names the animation for a status code in the artwork that the monitor's face
+// carries ("emoji-thirsty.gif"). It is what gets written to the face over Bluetooth, by
+// the monitor or by the app.
+func FaceFile(code string) string { return "emoji-" + code + ".gif" }
+
 // Emoji returns the Unicode emoji for a status code.
 func Emoji(code string) string {
 	if e, ok := emoji[code]; ok {

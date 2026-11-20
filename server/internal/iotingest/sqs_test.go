@@ -64,7 +64,7 @@ func newFakeQueue(t *testing.T) (*fakeSQS, *SQS) {
 		AWSRegion: "eu-central-1", IoTQueueURL: server.URL + "/123456789012/plantie-test-telemetry",
 		IoTSQSMaxMessages: 10, IoTSQSWaitTime: 20 * time.Second, IoTSQSVisibility: 180 * time.Second,
 	}
-	queue, err := NewSQS(context.Background(), cfg,
+	queue, err := NewSQS(context.Background(), cfg, cfg.IoTQueueURL,
 		awsconfig.WithBaseEndpoint(server.URL),
 		awsconfig.WithCredentialsProvider(credentials.NewStaticCredentialsProvider("test", "test", "")),
 		awsconfig.WithRetryMaxAttempts(1))

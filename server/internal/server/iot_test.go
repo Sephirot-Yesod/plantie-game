@@ -321,7 +321,7 @@ func TestQueueWorkerKeepsWhatDeservesAnotherLook(t *testing.T) {
 		{ID: "not-json", Receipt: "r", Body: "temperature=23"},
 		message("future", packet(serial, now.Add(time.Hour), "NORMAL_5M", sample(now.Add(time.Hour), 23, 60, 45))),
 	}}
-	worker := &iotingest.Worker{Queue: queue, Service: app.Server.IoT, Log: app.Server.Deps.Log, ErrorSleep: time.Millisecond}
+	worker := &iotingest.Worker{Queue: queue, Handler: app.Server.IoT.Handler(), Log: app.Server.Deps.Log, ErrorSleep: time.Millisecond}
 	worker.Run(ctx)
 
 	for id, want := range map[string]bool{

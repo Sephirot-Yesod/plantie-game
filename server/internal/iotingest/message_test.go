@@ -143,6 +143,18 @@ func TestParseRefusesWhatPlantieRefuses(t *testing.T) {
 		{"batch fields in a single message", single, func(m map[string]any) { m["boot_id"] = "b1" }, "must not carry boot_id"},
 		{"battery 255", single, func(m map[string]any) { m["battery"] = json.Number("255") }, "battery"},
 		{"power mode", single, func(m map[string]any) { m["power_mode"] = "solar" }, "power_mode"},
+		{"power mode null", single, func(m map[string]any) { m["power_mode"] = nil }, "power_mode"},
+		// The attached face (sub_device): its id ends up in topics, shadows and Bluetooth commands.
+		{"a face that is not an object", single, func(m map[string]any) { m["sub_device"] = "sub-001" }, "sub_device must be an object"},
+		{"a face id that is not text", single, func(m map[string]any) { m["sub_device"] = map[string]any{"id": json.Number("7")} }, "sub_device.id"},
+		{"a face id with a space", single, func(m map[string]any) { m["sub_device"] = map[string]any{"id": "sub 001"} }, "sub_device.id"},
+		{"a face id of 101 characters", single, func(m map[string]any) { m["sub_device"] = map[string]any{"id": strings.Repeat("x", 101)} }, "sub_device.id"},
+		{"a face id with a line break", single, func(m map[string]any) { m["sub_device"] = map[string]any{"id": "sub\n001"} }, "sub_device.id"},
+		{"a lower-case MAC", single, func(m map[string]any) { m["sub_device"] = map[string]any{"id": "sub-001", "mac": "aa:bb:cc:dd:ee:ff"} }, "sub_device.mac"},
+		{"a face battery of 101", single, func(m map[string]any) {
+			m["sub_device"] = map[string]any{"id": "sub-001", "battery": json.Number("101")}
+		}, "sub_device.battery"},
+		{"a face with an empty version", single, func(m map[string]any) { m["sub_device"] = map[string]any{"id": "sub-001", "software_version": " "} }, "sub_device.software_version"},
 		{"an empty version", batch, func(m map[string]any) { m["software_version"] = " " }, "software_version"},
 		{"the old placeholder -999", single, func(m map[string]any) { m["params"].(map[string]any)["temperature"] = json.Number("-999") }, "-999"},
 		{"-999 in the soil block", single, func(m map[string]any) {
@@ -213,6 +225,21 @@ func TestParseIsNoStricterThanItNeedsToBe(t *testing.T) {
 			func(m *Message) bool { return len(m.Records) == 3 }},
 		{"a version too long to show is dropped, not refused", batch, func(m map[string]any) { m["software_version"] = strings.Repeat("9", 60) },
 			func(m *Message) bool { return m.SoftwareVersion == "" }},
+		// The face and the power supply, which decide how the screen is reached.
+		{"the face and the power mode are read", batch, func(map[string]any) {},
+			func(m *Message) bool { return m.FaceID == "PE-1B5F244A" && m.PowerMode == PowerActive }},
+		{"no power_mode means battery, as before the field existed", single, func(m map[string]any) { delete(m, "power_mode") },
+			func(m *Message) bool { return m.PowerMode == PowerBattery && m.FaceID == "sub-001" }},
+		{"no face attached", single, func(m map[string]any) { delete(m, "sub_device") }, func(m *Message) bool { return m.FaceID == "" }},
+		{"an empty face id also means none", single, func(m map[string]any) { m["sub_device"] = map[string]any{"id": "", "software_version": ""} },
+			func(m *Message) bool { return m.FaceID == "" }},
+		{"a face that does not know its version", single, func(m map[string]any) {
+			m["sub_device"] = map[string]any{"id": "sub-001", "mac": "", "battery": json.Number("-1"), "software_version": nil}
+		}, func(m *Message) bool { return m.FaceID == "sub-001" }},
+		{"a status message names the face too", stateSync, func(m map[string]any) { m["sub_device"] = map[string]any{"id": "sub-001"} },
+			func(m *Message) bool {
+				return m.Kind == KindStateSync && m.FaceID == "sub-001" && m.PowerMode == PowerActive
+			}},
 	}
 	for _, c := range ok {
 		msg, err := Parse(change(t, c.base, c.alter), limits())

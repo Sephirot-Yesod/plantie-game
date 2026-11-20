@@ -32,8 +32,10 @@ make web                 # simulator on http://localhost:3400
 Then open http://localhost:3400: create a virtual device in the Device Lab, bind it in the
 phone frame (the sign-in code is shown under Dev Tools, and in Mailpit at
 http://localhost:8425), move the sliders, send readings, generate a diagnosis. The Guide
-panel lists the four acceptance walks step by step;
-[`doc/walkthrough/core-loop.gif`](doc/walkthrough/core-loop.gif) shows them being walked.
+panel lists the four acceptance walks, and one for the monitor's face, step by step;
+[`doc/walkthrough/core-loop.gif`](doc/walkthrough/core-loop.gif) shows them being walked, and
+[`doc/walkthrough/monitor-face.gif`](doc/walkthrough/monitor-face.gif) the monitor's face
+in the Device Lab: acknowledged, failing to write, on battery, swapped and removed.
 
 The API server and the simulator listen on this computer only (`127.0.0.1`), because the
 local server runs with developer tools that can read sign-in codes and move the clock.
@@ -80,8 +82,17 @@ The ports are chosen so this stack runs next to plantie's own (5432, 8000, 9000,
 The hardware is the one the plantie system uses: it reports through AWS IoT (the server
 reads the queue an IoT rule fills, `AWS_IOT_*` settings in `.env.example`) and is bound by
 its id. Locally nothing of AWS is needed: the Device Lab sends the same messages through a
-developer endpoint that stands in for AWS IoT and the queue. See `doc/PROTOCOL.device.md`,
-including what is not built yet (the server does not drive the monitor's screen).
+developer endpoint that stands in for AWS IoT and the queue. The server also drives the
+monitor's **face** (its small screen): a display message with an acknowledgement while the
+monitor is plugged in, a shadow document while it runs on battery. Locally that goes to a
+stand-in as well (`IOT_LINK=simulated`), and the Device Lab plays the monitor. Everything
+that reaches a real monitor is off unless configured. See `doc/PROTOCOL.device.md`,
+including what is not built yet (the monitor's local rules, the low-power rhythm, firmware
+updates).
+
+Give this backend its own topic prefix, queues and IoT rules. Pointed at an environment that
+another backend serves (plantie's `plantie-dev` or `plantie-prod`), it would take part of
+that backend's readings and write to its monitors' screens.
 
 ## Developer tools
 

@@ -15,8 +15,10 @@ import (
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/appconfig"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/auth"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/condition"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/device"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/diagnosis"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/display"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/home"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/i18n"
@@ -50,7 +52,10 @@ type Deps struct {
 	// Notifier delivers sign-in codes.
 	Notifier notify.Notifier
 	// Blobs stores profile pictures; nil when object storage is not configured.
-	Blobs   blob.Store
+	Blobs blob.Store
+	// IoTLink reaches the monitors (AWS IoT's data endpoint); nil when nothing is sent to
+	// them from this process.
+	IoTLink display.Link
 	Version string
 }
 
@@ -104,6 +109,8 @@ type App struct {
 	// IoT takes in the messages the monitors send through AWS IoT (queue worker, and in
 	// developer builds an endpoint that stands in for the queue).
 	IoT *iotingest.Service
+	// Display decides what the face on a monitor shows and gets it there.
+	Display *display.Service
 
 	authenticator *auth.Authenticator
 }
@@ -117,7 +124,15 @@ func New(d Deps) (*App, error) {
 	app.Plants = &plant.Service{DB: d.DB, Clock: d.Clock, Catalog: d.Catalog}
 	app.Devices = &device.Service{DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Catalog: d.Catalog, Limiter: limiter, Log: d.Log}
 	app.Telemetry = &telemetry.Service{DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Devices: app.Devices, Log: d.Log}
-	app.IoT = &iotingest.Service{DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Devices: app.Devices, Telemetry: app.Telemetry, Log: d.Log}
+	evaluator := &condition.Evaluator{Plants: app.Plants, Telemetry: app.Telemetry, Devices: app.Devices}
+	app.Display = &display.Service{DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Log: d.Log, Condition: evaluator}
+	if d.IoTLink != nil { // as with Blobs: a nil interface is what "no link" must look like
+		app.Display.Link = d.IoTLink
+	}
+	app.Devices.OnBindingChange = app.Display.BindingChanged
+	app.IoT = &iotingest.Service{
+		DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Devices: app.Devices, Telemetry: app.Telemetry, Display: app.Display, Log: d.Log,
+	}
 	app.Diagnoses = &diagnosis.Service{
 		DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Catalog: d.Catalog,
 		Plants: app.Plants, Devices: app.Devices, Telemetry: app.Telemetry, Log: d.Log,
@@ -145,7 +160,7 @@ func New(d Deps) (*App, error) {
 		telemetryAPI: &telemetry.Handler{Svc: app.Telemetry, Plants: app.Plants},
 		homeAPI: &home.Handler{
 			DB: d.DB, Clock: d.Clock, Cfg: d.Cfg, Catalog: d.Catalog,
-			Devices: app.Devices, Plants: app.Plants, Telemetry: app.Telemetry, Diagnoses: app.Diagnoses,
+			Devices: app.Devices, Plants: app.Plants, Condition: evaluator, Diagnoses: app.Diagnoses,
 		},
 		diagnosisAPI: &diagnosis.Handler{Svc: app.Diagnoses},
 	}

@@ -907,6 +907,37 @@ export interface components {
             bound_at: components["schemas"]["Timestamp"];
             /** Format: uuid */
             plant_id: string;
+            display?: components["schemas"]["DeviceDisplay"];
+        };
+        /** @description What the face (the small screen on the monitor) should show now. Absent when the monitor carries no face or has not reported a usable reading since it was bound. A monitor that is plugged in is sent this by the server. A monitor on battery sleeps: the app writes `ble_command` to the face over Bluetooth when it is near, once per `epoch` and `revision`. */
+        DeviceDisplay: {
+            /** @description The id of the face that is attached (the sub-device of the hardware). */
+            face_id: string;
+            /**
+             * Format: uuid
+             * @description Renewed whenever another face is attached to the monitor.
+             */
+            epoch: string;
+            /**
+             * Format: int64
+             * @description Goes up when the face is to show something else. Write to the face once per epoch and revision.
+             */
+            revision: number;
+            /**
+             * @description The status code, as in Mood.code.
+             * @example thirsty
+             */
+            code: string;
+            /** @description A Unicode emoji for clients without the artwork. */
+            emoji: string;
+            /**
+             * @description The name of the animation to write to the face.
+             * @example emoji-thirsty.gif
+             */
+            ble_command: string;
+            /** @description Open set: active (plugged in), battery. */
+            power_mode: string;
+            updated_at: components["schemas"]["Timestamp"];
         };
         DeviceList: {
             items: components["schemas"]["Device"][];

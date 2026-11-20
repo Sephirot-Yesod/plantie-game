@@ -38,6 +38,12 @@ const (
 	ModeEco    = "ECO_60M"
 )
 
+// How the monitor is powered, which decides how its face is reached (see package display).
+const (
+	PowerActive  = "active"
+	PowerBattery = "battery"
+)
+
 // Message is a checked device message.
 type Message struct {
 	DeviceID string
@@ -48,7 +54,13 @@ type Message struct {
 	SoftwareVersion   string
 	HardwareVersion   string
 	CommunicationMode string // "" for the single-sample format
-	Records           []Record
+	// PowerMode is "active" (plugged in: the monitor is connected and takes commands) or
+	// "battery" (it sleeps between reports). A message that does not say counts as battery,
+	// as with plantie: that is what the firmware before the field existed did.
+	PowerMode string
+	// FaceID names the screen attached to the monitor (sub_device.id); "" when there is none.
+	FaceID  string
+	Records []Record
 }
 
 // Record is one sample. A nil value was not measured: missing, -1 ("unknown" in this
@@ -272,10 +284,13 @@ func Parse(body []byte, lim Limits) (*Message, error) {
 
 // parseHeader reads what a message says about the device itself.
 func parseHeader(raw map[string]any, msg *Message) error {
+	msg.PowerMode = PowerBattery
 	if mode, present := raw["power_mode"]; present {
-		if s, _ := mode.(string); s != "active" && s != "battery" {
+		s, _ := mode.(string)
+		if s != PowerActive && s != PowerBattery {
 			return invalid("power_mode must be active or battery")
 		}
+		msg.PowerMode = s
 	}
 	if v, present := raw["battery"]; present {
 		level, ok := integer(v)
@@ -302,11 +317,57 @@ func parseHeader(raw map[string]any, msg *Message) error {
 		}
 	}
 	if sub, present := raw["sub_device"]; present {
-		if _, ok := sub.(map[string]any); !ok {
+		face, ok := sub.(map[string]any)
+		if !ok {
 			return invalid("sub_device must be an object")
 		}
+		id, err := parseFace(face)
+		if err != nil {
+			return err
+		}
+		msg.FaceID = id
 	}
 	return nil
+}
+
+var faceMAC = regexp.MustCompile(`^[0-9A-F]{2}(:[0-9A-F]{2}){5}$`)
+
+// parseFace checks what a message says about the attached screen and returns its id, ""
+// when the monitor reports none.
+func parseFace(face map[string]any) (string, error) {
+	id := ""
+	if v, present := face["id"]; present {
+		s, ok := v.(string)
+		if !ok {
+			return "", invalid("sub_device.id must be a string")
+		}
+		// No spaces: the id travels in topics, shadow documents and Bluetooth commands.
+		if s != "" && (len(s) > 100 || !isPrintableASCII(s, false)) {
+			return "", invalid("sub_device.id must be 1 to 100 printable ASCII characters")
+		}
+		id = s
+	}
+	if v, present := face["mac"]; present {
+		s, ok := v.(string)
+		if !ok {
+			return "", invalid("sub_device.mac must be a string")
+		}
+		if strings.TrimSpace(s) != "" && !faceMAC.MatchString(s) {
+			return "", invalid("sub_device.mac must look like AA:BB:CC:DD:EE:FF")
+		}
+	}
+	if v, present := face["battery"]; present {
+		if level, ok := integer(v); !ok || level < -1 || level > 100 {
+			return "", invalid("sub_device.battery must be a whole number from -1 to 100")
+		}
+	}
+	// Absent or null: the version is not known. A face that is there must not send "".
+	if v, present := face["software_version"]; present && v != nil {
+		if s, ok := v.(string); !ok || (id != "" && strings.TrimSpace(s) == "") {
+			return "", invalid("sub_device.software_version must be a non-empty string")
+		}
+	}
+	return id, nil
 }
 
 // parseRecord reads params and quality of one sample (a batch record, or the body of a

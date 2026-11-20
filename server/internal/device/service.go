@@ -70,12 +70,38 @@ type Service struct {
 	Catalog *i18n.Catalog
 	Limiter *ratelimit.Limiter
 	Log     *slog.Logger
+	// OnBindingChange, when set, runs inside the transaction that binds or unbinds a
+	// monitor, after the binding was created or closed. Package display uses it to stop
+	// showing one owner's plant on a monitor that is not theirs any more.
+	OnBindingChange func(ctx context.Context, q *db.Queries, deviceID uuid.UUID, now time.Time) error
 }
 
 // Bound is a device together with its active binding.
 type Bound struct {
 	Device  db.Device
 	Binding db.DeviceBinding
+	// Display is what the monitor's face should show, when there is something (List and Get
+	// fill it in; see package display for how it comes about).
+	Display *db.GetCurrentDisplayRow
+}
+
+func (s *Service) bindingChanged(ctx context.Context, q *db.Queries, deviceID uuid.UUID, now time.Time) error {
+	if s.OnBindingChange == nil {
+		return nil
+	}
+	return s.OnBindingChange(ctx, q, deviceID, now)
+}
+
+// withDisplay adds what the face shows to a bound device.
+func (s *Service) withDisplay(ctx context.Context, b Bound) (Bound, error) {
+	current, err := s.DB.Q().GetCurrentDisplay(ctx, b.Device.ID)
+	switch {
+	case err == nil:
+		b.Display = &current
+	case !pg.NoRows(err):
+		return Bound{}, httpx.Internal(err)
+	}
+	return b, nil
 }
 
 // Online reports whether new readings arrived recently enough (PRD FR-2: offline after two
@@ -139,7 +165,7 @@ func (s *Service) Bind(ctx context.Context, user *httpx.Principal, serial, claim
 			if err != nil {
 				return err
 			}
-			result.Bound, result.Plant, result.AlreadyBound, result.PointsBalance = Bound{dev, current}, p, true, balance
+			result.Bound, result.Plant, result.AlreadyBound, result.PointsBalance = Bound{Device: dev, Binding: current}, p, true, balance
 			return nil
 		case err == nil:
 			return httpx.Err(http.StatusConflict, CodeBoundElsewhere)
@@ -204,6 +230,9 @@ func (s *Service) Bind(ctx context.Context, user *httpx.Principal, serial, claim
 			return err
 		}
 		dev.LastSeenAt = nil
+		if err := s.bindingChanged(ctx, q, dev.ID, now); err != nil {
+			return err
+		}
 
 		// First-bind bonus (PRD FR-8): once per account and once per physical monitor, so
 		// passing one monitor between new accounts earns nothing.
@@ -220,7 +249,7 @@ func (s *Service) Bind(ctx context.Context, user *httpx.Principal, serial, claim
 			return err
 		}
 
-		result.Bound, result.Plant = Bound{dev, created}, p
+		result.Bound, result.Plant = Bound{Device: dev, Binding: created}, p
 		result.PointsAwarded, result.PointsBalance = award.Awarded, award.Balance
 		return events.Emit(ctx, q, events.DeviceBound, &user.UserID, info.InstallationID,
 			map[string]any{"points_awarded": award.Awarded, "restored": restored, "model": dev.Model}, now)
@@ -292,6 +321,9 @@ func (s *Service) unbind(ctx context.Context, q *db.Queries, b db.DeviceBinding,
 	}); err != nil {
 		return err
 	}
+	if err := s.bindingChanged(ctx, q, b.DeviceID, now); err != nil {
+		return err
+	}
 	return events.Emit(ctx, q, events.DeviceUnbound, &b.UserID, nil, map[string]any{"reason": reason}, now)
 }
 
@@ -303,7 +335,11 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID) ([]Bound, error) {
 	}
 	out := make([]Bound, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, Bound{r.Device, r.DeviceBinding})
+		b, err := s.withDisplay(ctx, Bound{Device: r.Device, Binding: r.DeviceBinding})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, b)
 	}
 	return out, nil
 }
@@ -317,7 +353,7 @@ func (s *Service) Get(ctx context.Context, userID, deviceID uuid.UUID) (Bound, e
 	if err != nil {
 		return Bound{}, httpx.Internal(err)
 	}
-	return Bound{row.Device, row.DeviceBinding}, nil
+	return s.withDisplay(ctx, Bound{Device: row.Device, Binding: row.DeviceBinding})
 }
 
 // Update renames a device and/or changes the wanted reporting interval. The interval is

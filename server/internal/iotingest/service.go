@@ -2,10 +2,12 @@ package iotingest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/device"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/display"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/clock"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
@@ -42,7 +44,10 @@ type Service struct {
 	Cfg       *config.Config
 	Devices   *device.Service
 	Telemetry *telemetry.Service
-	Log       *slog.Logger
+	// Display learns from every reading message which face the monitor carries and works
+	// out what it should show.
+	Display *display.Service
+	Log     *slog.Logger
 }
 
 // Limits returns what messages are checked against right now.
@@ -122,5 +127,38 @@ func (s *Service) Handle(ctx context.Context, body []byte) (Outcome, error) {
 	if res.Accepted > 0 {
 		out.Result = ResultStored
 	}
+
+	// Now that the samples are stored: which face the monitor carries, and what it should
+	// show. A failure here leaves the message on the queue; handling it again stores nothing
+	// twice and ends up here again.
+	if s.Display != nil {
+		if err := s.Display.Observe(ctx, display.Observation{
+			DeviceID: dev.ID, At: msg.SentAt, FaceID: msg.FaceID, PowerMode: msg.PowerMode,
+			Usable: res.Accepted+res.Duplicates > 0,
+		}); err != nil {
+			return out, fmt.Errorf("work out the face of device %s: %w", msg.DeviceID, err)
+		}
+	}
 	return out, nil
+}
+
+// Handler adapts Handle for a Worker.
+func (s *Service) Handler() Handler {
+	return func(ctx context.Context, body []byte) (bool, []any, error) {
+		out, err := s.Handle(ctx, body)
+		return out.Done(), []any{"device", out.DeviceID, "kind", out.Kind, "result", out.Result,
+			"accepted", out.Accepted, "duplicates", out.Duplicates, "rejected", out.Rejected}, err
+	}
+}
+
+// AckHandler lets a Worker feed the queue of display acknowledgements to package display.
+func AckHandler(d *display.Service) Handler {
+	return func(ctx context.Context, body []byte) (bool, []any, error) {
+		out, err := d.HandleAck(ctx, body)
+		var bad *display.InvalidError
+		if errors.As(err, &bad) {
+			err = &InvalidError{Reason: bad.Reason}
+		}
+		return out.Done(), []any{"device", out.DeviceID, "revision", out.Revision, "status", out.Status, "result", out.Result}, err
+	}
 }

@@ -14,7 +14,7 @@ import (
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 )
 
-// SQS reads the queue that the AWS IoT rule writes device messages to.
+// SQS reads a queue that an AWS IoT rule writes device messages to.
 type SQS struct {
 	client      *sqs.Client
 	queueURL    string
@@ -26,7 +26,7 @@ type SQS struct {
 // NewSQS builds the queue client. Credentials come from the usual AWS sources (the task or
 // instance role in the cloud, the environment locally); none are configured here. Extra
 // options are for tests (another endpoint, fixed credentials).
-func NewSQS(ctx context.Context, cfg *config.Config, options ...func(*awsconfig.LoadOptions) error) (*SQS, error) {
+func NewSQS(ctx context.Context, cfg *config.Config, queueURL string, options ...func(*awsconfig.LoadOptions) error) (*SQS, error) {
 	options = append([]func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(cfg.AWSRegion)}, options...)
 	awsCfg, err := awsconfig.LoadDefaultConfig(ctx, options...)
 	if err != nil {
@@ -34,7 +34,7 @@ func NewSQS(ctx context.Context, cfg *config.Config, options ...func(*awsconfig.
 	}
 	return &SQS{
 		client:      sqs.NewFromConfig(awsCfg),
-		queueURL:    cfg.IoTQueueURL,
+		queueURL:    queueURL,
 		maxMessages: int32(cfg.IoTSQSMaxMessages),
 		waitSeconds: int32(cfg.IoTSQSWaitTime / time.Second),
 		visibility:  int32(cfg.IoTSQSVisibility / time.Second),
@@ -62,11 +62,11 @@ func (q *SQS) Check(ctx context.Context, grace time.Duration) (QueueSetup, error
 		AttributeNames: []types.QueueAttributeName{types.QueueAttributeNameRedrivePolicy},
 	})
 	if err != nil {
-		return QueueSetup{}, fmt.Errorf("the device message queue cannot be read: %w", err)
+		return QueueSetup{}, fmt.Errorf("the queue %s cannot be read: %w", q.queueURL, err)
 	}
 	raw := out.Attributes[string(types.QueueAttributeNameRedrivePolicy)]
 	if raw == "" {
-		return QueueSetup{}, fmt.Errorf("the device message queue has no dead-letter queue (no RedrivePolicy): a message this server refuses would be delivered for ever")
+		return QueueSetup{}, fmt.Errorf("the queue %s has no dead-letter queue (no RedrivePolicy): a message this server refuses would be delivered for ever", q.queueURL)
 	}
 	// maxReceiveCount is a number in some answers and a string in others.
 	var policy struct {

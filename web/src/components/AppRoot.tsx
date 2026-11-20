@@ -11,7 +11,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { loadAppConfig, registerInstallation, syncData } from "@/lib/actions";
 import { devStateStore, loadDevState } from "@/lib/api/dev";
 import { loadBundle } from "@/lib/i18n";
-import { hydrateLab, labStore, patchDevice, sendNow, syncRemote } from "@/lib/lab";
+import { hydrateLab, labStore, patchDevice, syncRemote } from "@/lib/lab";
+import { reportNow } from "@/lib/monitor";
 import { dataStore, hydrateState, prefsStore, sessionStore } from "@/lib/state";
 import { useStore } from "@/lib/store";
 
@@ -55,7 +56,7 @@ function LabRunner() {
         if (Date.now() < (nextAt.current[device.serial] ?? 0) || inFlight.current.has(device.serial)) continue;
         nextAt.current[device.serial] = Date.now() + device.streamEverySec * 1000;
         inFlight.current.add(device.serial);
-        sendNow(device.serial)
+        reportNow(device.serial)
           .catch(() => patchDevice(device.serial, { streaming: false })) // the card shows why
           .finally(() => inFlight.current.delete(device.serial));
       }

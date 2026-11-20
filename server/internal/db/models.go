@@ -55,6 +55,17 @@ type DeviceBinding struct {
 	UnbindReason      *string
 }
 
+type DeviceFace struct {
+	DeviceID     uuid.UUID
+	FaceID       *string
+	Epoch        uuid.UUID
+	PowerMode    string
+	ReportedAt   time.Time
+	EvaluationID uuid.UUID
+	BindingID    *uuid.UUID
+	UpdatedAt    time.Time
+}
+
 type Diagnosis struct {
 	ID             uuid.UUID
 	UserID         uuid.UUID
@@ -76,6 +87,40 @@ type DiagnosisUsage struct {
 	Period    string
 	Used      int32
 	UpdatedAt time.Time
+}
+
+type DisplayDelivery struct {
+	DeviceID       uuid.UUID
+	Generation     int64
+	Status         string
+	Attempts       int32
+	NextAttemptAt  *time.Time
+	LockedAt       *time.Time
+	SentGeneration *int64
+	SentEpoch      *uuid.UUID
+	SentRevision   *int64
+	SentFaceID     *string
+	PublishedAt    *time.Time
+	AckedAt        *time.Time
+	AckStatus      *string
+	LastError      *string
+	UpdatedAt      time.Time
+}
+
+type DisplayShadow struct {
+	DeviceID          uuid.UUID
+	Generation        int64
+	Revision          int64
+	Payload           json.RawMessage
+	Status            string
+	NextAttemptAt     *time.Time
+	LockedAt          *time.Time
+	PublishedAt       *time.Time
+	PublishedRevision *int64
+	ConfirmedAt       *time.Time
+	DeviceResult      json.RawMessage
+	LastError         *string
+	UpdatedAt         time.Time
 }
 
 type Entitlement struct {
@@ -101,6 +146,20 @@ type Event struct {
 	InstallationID *uuid.UUID
 	Props          json.RawMessage
 	CreatedAt      time.Time
+}
+
+type FaceDisplay struct {
+	FaceID    string
+	DeviceID  uuid.UUID
+	BindingID *uuid.UUID
+	PlantID   *uuid.UUID
+	Epoch     uuid.UUID
+	Emoji     string
+	Severity  string
+	Revision  int64
+	SourceAt  time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 type I18nLocale struct {

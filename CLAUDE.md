@@ -10,8 +10,9 @@ simulator (`web/`) used to test it without hardware. The PRD is
 prototype it refers to is saved at `doc/prototype/plantemoji-prototype.html`. The sibling
 repos `../plantie` (the existing Python system) and `../plantie-go` (the team's Go
 conventions) are references, not dependencies. Two things are taken from plantie on the
-owner's decision: the hardware (same device protocol through AWS IoT, bound by id; see
-`doc/PROTOCOL.device.md` and `server/internal/iotingest`) and the plant types
+owner's decision: the hardware (same device protocol through AWS IoT in both directions,
+bound by id; see `doc/PROTOCOL.device.md`, `server/internal/iotingest` for what the monitor
+sends and `server/internal/display` for the face the server drives) and the plant types
 (`server/seed/species.json`, regenerated with `make species-import`).
 
 Read `doc/ARCHITECTURE.md` before structural changes and `doc/API.md` before API changes.
@@ -58,6 +59,12 @@ Without `TEST_DATABASE_URL`, database tests skip.
 - **New table with `user_id`:** add it to a purger in `internal/server/purge.go`.
 - **Developer endpoints** live in `internal/devtools` behind the `devtools` build tag and
   are never part of the OpenAPI contract.
+- **Nothing reaches a real monitor by accident.** What the server sends goes through
+  `display.Link`. Tests use `testkit.App.Cloud`, local runs `IOT_LINK=simulated`; never run
+  the server or a test with real AWS credentials or against plantie's topic prefixes. A
+  network call is never made inside a database transaction: claim a row, call, record.
+- **The device formats are plantie's.** Do not rename or drop a field of a display message,
+  an acknowledgement or a shadow document: the same firmware reads them.
 - **Translations:** `<locale>.json` files are generated from the prototype (`make
   i18n-export`); hand-written keys go in `app.json` / `srv.json` with all five languages
   and identical `{placeholders}`.

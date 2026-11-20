@@ -241,7 +241,14 @@ POST /diagnoses {plant_id}        header: Idempotency-Key: <uuid per tap>
   The interval is stored, but the current hardware decides its own rhythm (every five
   minutes, or hourly in low-power mode); `reported_interval_min` says what it is doing.
   Making the setting take effect needs the device-rules channel that is not built yet
-  (`PROTOCOL.device.md`, section 7).
+  (`PROTOCOL.device.md`, section 8).
+- **The face.** The monitor carries a small detachable screen. `display` of a device says
+  what it should show now: `face_id`, `epoch`, `revision`, `code` (the same as `mood.code`),
+  `emoji`, `ble_command` and `power_mode`. A monitor that is plugged in (`active`) is sent
+  this by the server. A monitor on `battery` sleeps: when the app is near it, it can write
+  `ble_command` to the face over Bluetooth itself, **once per `epoch` and `revision`**.
+  `display` is absent when the monitor reports no face or has not sent a usable reading since
+  it was bound (`PROTOCOL.device.md`, section 7).
 - `DELETE /devices/{id}` unbinds. From that moment the plant's readings and reports are not
   readable and nothing is sent about it; clear the local copy and show onboarding. The
   server keeps the data for 30 days: binding the same monitor to the same account again
@@ -354,6 +361,9 @@ simulator and `make e2e` use them to test without hardware, an iPhone or waiting
 | `POST /dev/v1/devices/{serial}/backdate-binding {days}` | Let readings from before the bind be uploaded (for backfilling history) |
 | `POST /dev/v1/iot/publish` | What a monitor publishes (`PROTOCOL.device.md`, section 2); stands in for AWS IoT, its rule and the queue |
 | `POST /dev/v1/iot/queue` | A complete queue message body, to try out what the queue worker does with it |
+| `GET /dev/v1/iot/monitors/{serial}?after=<seq>` | The monitor's side with `IOT_LINK=simulated`: display messages published to it, its display shadow, the state of the server's delivery |
+| `POST /dev/v1/iot/display-ack` | What a monitor publishes to acknowledge a display message; stands in for the second IoT rule and its queue |
+| `POST /dev/v1/iot/monitors/{serial}/shadow {reported}` | The monitor writing to its display shadow |
 | `POST /dev/v1/entitlements {user_id \| identifier, days}`, `DELETE /dev/v1/entitlements?user_id=` | Grant / remove membership (stands in for a purchase) |
 | `POST /dev/v1/sweeps/{name}/run` | Run `ensure_partitions`, `cleanup_auth`, `purge_plants` or `purge_accounts` now |
 | `PUT` / `DELETE /dev/v1/i18n/{locale}/{key}` | Edit or remove one translation (to see the English fallback) |
@@ -369,6 +379,6 @@ plan and [`ARCHITECTURE.md`](ARCHITECTURE.md). The data model already has their 
 (`installations`, `entitlements`, the points ledger, `events`), so they will be added
 without changing what exists. Membership today can only come from a developer grant.
 
-Also not built yet: everything the server would send **to** the monitor (the emoji on its
-screen, its rules and reporting rhythm, firmware updates). The monitor's readings arrive and
-the app shows them; see [`PROTOCOL.device.md`](PROTOCOL.device.md), section 7.
+Of what the server sends **to** the monitor, the face on its screen is built
+([`PROTOCOL.device.md`](PROTOCOL.device.md), section 7). Its local rules and reporting
+rhythm and firmware updates are not (section 8).

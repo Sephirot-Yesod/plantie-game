@@ -8,19 +8,30 @@ import (
 
 func valid() *Config {
 	return &Config{
-		Environment:           EnvLocal,
-		DatabaseURL:           "postgres://x",
-		JWTSecretKey:          []byte(strings.Repeat("j", 32)),
-		AppSecret:             []byte(strings.Repeat("a", 32)),
-		AuthEmailEnabled:      true,
-		MailDriver:            "smtp",
-		SMTPTLS:               "none",
-		SMSDriver:             "log",
-		DeviceBindProof:       BindProofNone,
-		IoTTopicPrefix:        "plantie-dev",
-		IoTMaxAge:             72 * time.Hour,
-		IoTBackfillMaxAge:     7 * 24 * time.Hour,
-		IoTBatchMaxRecords:    24,
+		Environment:          EnvLocal,
+		DatabaseURL:          "postgres://x",
+		JWTSecretKey:         []byte(strings.Repeat("j", 32)),
+		AppSecret:            []byte(strings.Repeat("a", 32)),
+		AuthEmailEnabled:     true,
+		MailDriver:           "smtp",
+		SMTPTLS:              "none",
+		SMSDriver:            "log",
+		DeviceBindProof:      BindProofNone,
+		IoTTopicPrefix:       "plantie-dev",
+		IoTMaxAge:            72 * time.Hour,
+		IoTBackfillMaxAge:    7 * 24 * time.Hour,
+		IoTBatchMaxRecords:   24,
+		IoTLink:              IoTLinkAWS,
+		DisplayPoll:          time.Second,
+		DisplayRetry:         time.Minute,
+		DisplayMaxAttempts:   3,
+		DisplayAckTimeout:    time.Minute,
+		DisplayShadowScope:   ShadowScopeAllowlist,
+		DisplayShadowPoll:    2 * time.Second,
+		DisplayShadowConfirm: 30 * time.Second,
+
+		DisplayShadowConfirmTimeout: 24 * time.Hour,
+
 		OTPMaxAttempts:        5,
 		OTPMaxSendsPerDay:     10,
 		MaxDevicesPerAccount:  1,
@@ -57,6 +68,26 @@ func TestValidateRefusesUnsafeConfigurations(t *testing.T) {
 		{"dev tools without a token", func(c *Config) { c.DevToolsEnabled = true }, "DEV_TOOLS_TOKEN"},
 		{"batch above the contract", func(c *Config) { c.IngestMaxBatch = 501 }, "INGEST_MAX_BATCH"},
 		{"unknown bind proof", func(c *Config) { c.DeviceBindProof = "trust_me" }, "DEVICE_BIND_PROOF"},
+		// Sending to monitors: nothing goes out without saying where to, and the stand-in for
+		// AWS IoT exists only next to the developer tools.
+		{"publisher without a data endpoint", func(c *Config) { c.DisplayPublisherEnabled = true; c.AWSRegion = "eu-central-1" }, "AWS_IOT_DATA_ENDPOINT"},
+		{"shadow without a region", func(c *Config) {
+			c.DisplayShadowEnabled, c.DisplayShadowScope, c.IoTDataEndpoint = true, ShadowScopeEnvironment, "x-ats.iot.eu-central-1.amazonaws.com"
+		}, "AWS_REGION"},
+		{"plain http data endpoint", func(c *Config) {
+			c.DisplayPublisherEnabled, c.AWSRegion, c.IoTDataEndpoint = true, "eu-central-1", "http://example.test"
+		}, "https"},
+		{"simulated link without developer tools", func(c *Config) { c.IoTLink = IoTLinkSimulated }, "IOT_LINK"},
+		{"unknown link", func(c *Config) { c.IoTLink = "mqtt" }, "IOT_LINK"},
+		{"ack worker without a queue", func(c *Config) { c.DisplayAckWorkerEnabled = true; c.AWSRegion = "eu-central-1" }, "AWS_IOT_DISPLAY_ACK_QUEUE_URL"},
+		{"shadow allowlist without ids", func(c *Config) {
+			c.DisplayShadowEnabled, c.AWSRegion, c.IoTDataEndpoint = true, "eu-central-1", "x-ats.iot.eu-central-1.amazonaws.com"
+		}, "AWS_IOT_BATTERY_DISPLAY_SHADOW_DEVICE_IDS"},
+		{"shadow for everyone with a list", func(c *Config) {
+			c.DisplayShadowEnabled, c.DisplayShadowScope, c.DisplayShadowDeviceIDs = true, ShadowScopeEnvironment, []string{"Plantiemoji-000001"}
+			c.AWSRegion, c.IoTDataEndpoint = "eu-central-1", "x-ats.iot.eu-central-1.amazonaws.com"
+		}, "must be empty"},
+		{"no attempts", func(c *Config) { c.DisplayMaxAttempts = 0 }, "AWS_IOT_DISPLAY_MQTT_MAX_ATTEMPTS"},
 
 		{"production: dev tools", func(c *Config) { c.Environment = EnvProduction; c.DevToolsEnabled = true; c.DevToolsToken = "t" }, "DEV_TOOLS_ENABLED"},
 		{"production: example secrets", func(c *Config) {
