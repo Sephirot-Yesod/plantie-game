@@ -12,6 +12,7 @@ Shop, subscriptions, push and the admin console come in later milestones.
 | [`doc/API.md`](doc/API.md) | Calling the API (iOS team): conventions, flows, error codes |
 | [`server/api/openapi.yaml`](server/api/openapi.yaml) | The contract (generate the Swift client from it) |
 | [`doc/PROTOCOL.device.md`](doc/PROTOCOL.device.md) | How the monitor talks to the backend (the hardware and protocol of the plantie system) |
+| [`doc/DEPLOY.gcp.md`](doc/DEPLOY.gcp.md) | The hosted test environment on Google Cloud: links, the tester key, releasing, cost |
 | [`doc/ARCHITECTURE.md`](doc/ARCHITECTURE.md) | How the server is built and why |
 
 ## Quick start

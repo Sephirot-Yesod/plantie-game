@@ -1,0 +1,22 @@
+# The API image, built in Cloud Build (native amd64). _GO_TAGS=devtools builds the developer
+# endpoints in, for a test environment only.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --file=infra/Dockerfile.server
+      - --build-arg=VERSION=${_TAG}
+      - --build-arg=GO_TAGS=${_GO_TAGS}
+      - --tag=${_IMAGE}:${_TAG}
+      - --tag=${_IMAGE}:latest
+      - .
+images:
+  - ${_IMAGE}:${_TAG}
+  - ${_IMAGE}:latest
+substitutions:
+  _IMAGE: ''
+  _TAG: dev
+  _GO_TAGS: ''
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 1200s

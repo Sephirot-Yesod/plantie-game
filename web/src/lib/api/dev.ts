@@ -3,11 +3,39 @@
 // contract: the iOS app never calls them. They are what lets the simulator stand in for
 // hardware, e-mail and the passing of time.
 
-import { createStore } from "../store";
+import { createStore, loadStored, saveStored } from "../store";
 import { ApiError } from "./client";
 import type { ApiErrorBody } from "./types";
 
-const TOKEN = process.env.NEXT_PUBLIC_DEV_TOOLS_TOKEN || "local-dev-token";
+// The key for the developer endpoints. A local simulator has it built in (the token of
+// .env.example). A hosted one is built with NEXT_PUBLIC_TESTER_KEY_REQUIRED=true and
+// carries none: whoever uses the developer tools types the key once, and it stays in this
+// browser. That keeps a public test site from handing its developer tools to everyone who
+// finds the link.
+const KEY_REQUIRED = process.env.NEXT_PUBLIC_TESTER_KEY_REQUIRED === "true";
+const BUILT_IN_KEY = KEY_REQUIRED ? "" : process.env.NEXT_PUBLIC_DEV_TOOLS_TOKEN || "local-dev-token";
+
+export interface TesterKeyState {
+  required: boolean; // this simulator asks for a key
+  present: boolean; // one is stored in this browser
+  rejected: boolean; // the server did not accept it
+}
+
+export const testerKeyStore = createStore<TesterKeyState>({ required: KEY_REQUIRED, present: !KEY_REQUIRED, rejected: false });
+
+let enteredKey = "";
+
+export function hydrateTesterKey(): void {
+  if (!KEY_REQUIRED) return;
+  enteredKey = loadStored<string>("testerKey", "");
+  testerKeyStore.set({ required: true, present: enteredKey !== "", rejected: false });
+}
+
+export function setTesterKey(key: string): void {
+  enteredKey = key.trim();
+  saveStored("testerKey", enteredKey || null);
+  testerKeyStore.set({ required: KEY_REQUIRED, present: enteredKey !== "", rejected: false });
+}
 
 export interface DevState {
   server_time: string;
@@ -53,9 +81,13 @@ export interface DevDeviceRow {
 }
 
 export async function dev<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const key = BUILT_IN_KEY || enteredKey;
+  if (!key) {
+    throw new ApiError(401, { code: "tester_key_missing", detail: "Enter the tester key at the top of the page to use the developer tools." });
+  }
   const response = await fetch(`/dev/v1${path}`, {
     method,
-    headers: { "X-Dev-Token": TOKEN, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+    headers: { "X-Dev-Token": key, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
     cache: "no-store",
   });
@@ -67,6 +99,10 @@ export async function dev<T>(method: string, path: string, body?: unknown): Prom
   }
   if (!response.ok) {
     const envelope = parsed as Partial<ApiErrorBody> | undefined;
+    if (response.status === 401 && KEY_REQUIRED) {
+      testerKeyStore.set((s) => ({ ...s, rejected: true }));
+      throw new ApiError(401, { ...envelope, detail: "The server did not accept the tester key. Enter it again at the top of the page." });
+    }
     if (response.status === 404 && envelope?.code === "not_found") {
       throw new ApiError(404, { ...envelope, detail: `The server has no ${method} /dev/v1${path} (yet), or nothing matched.` });
     }

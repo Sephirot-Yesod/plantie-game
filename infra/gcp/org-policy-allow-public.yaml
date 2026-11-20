@@ -1,0 +1,13 @@
+# The plantalk.ai organisation only lets members of its own domain into IAM policies
+# ("Domain restricted sharing", iam.allowedPolicyMemberDomains). A public Cloud Run service
+# and a publicly readable bucket both need the member "allUsers", so this project needs an
+# exception, as plantie-dev has one. It is a security setting: an administrator applies it,
+# the deploy script does not.
+#
+#   gcloud org-policies set-policy infra/gcp/org-policy-allow-public.yaml
+#
+# Afterwards: STAGE=public infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env
+name: projects/plantie-game-dev/policies/iam.allowedPolicyMemberDomains
+spec:
+  rules:
+  - allowAll: true

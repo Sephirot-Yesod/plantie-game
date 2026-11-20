@@ -92,7 +92,7 @@ func boot(ctx context.Context) (*config.Config, *slog.Logger, *pg.DB, error) {
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("configuration:\n%w", err)
 	}
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}))
+	logger := newLogger(os.Stdout, cfg.LogLevel, onGoogleCloud())
 	slog.SetDefault(logger)
 
 	pool, err := pg.Open(ctx, cfg.DatabaseURL, cfg.DBMaxConns)

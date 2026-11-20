@@ -33,6 +33,12 @@ make e2e           # acceptance journeys against a freshly built binary and data
 make qa            # the full gate; run it before saying work is done
 ```
 
+A hosted test environment runs on Google Cloud (`doc/DEPLOY.gcp.md`). Release it with
+`STAGE=release infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env`. The script names its
+project on every call: the machine's default `gcloud` project belongs to another product
+and must never be used or changed. The script never applies organisation policies or other
+security settings; those are for an administrator to run by hand.
+
 One test: `cd server && TEST_DATABASE_URL='postgres://plantie:plantie@localhost:5464/postgres?sslmode=disable' go test -tags devtools -run TestName ./internal/server/`.
 Without `TEST_DATABASE_URL`, database tests skip.
 
