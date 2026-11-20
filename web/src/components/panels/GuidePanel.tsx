@@ -117,6 +117,28 @@ export function GuidePanel() {
           </>,
         ]}
       />
+      <Walk
+        title="5 · The monitor's face shows what the app shows"
+        criterion="The hardware is plantie's: the monitor carries a small screen, the face, and the server keeps it up to date."
+        steps={[
+          <>
+            {lab}, with a bound device: pick <b>Dry soil</b> and <b>Send now</b>. Within a second or two the black square in the device card shows the
+            same emoji as the phone, and the line below says the display message was acknowledged.
+          </>,
+          <>
+            Set <b>Monitor</b> to &quot;fails to write&quot; and send another preset: the server records that the monitor could not reach its face.
+            With &quot;does not answer&quot; it publishes the message three times, a minute apart on the server&apos;s clock, and gives up.
+          </>,
+          <>
+            Set <b>Power</b> to &quot;on battery&quot; and send: nothing is published now. The monitor reads its shadow document instead, and a few
+            seconds later the server has seen the monitor&apos;s answer.
+          </>,
+          <>
+            <b>Swap face</b> or untick <b>attached</b>, then send: a new face starts a new epoch at revision 1; without a face nothing is sent.
+          </>,
+          <>Unbind the device on the phone and send again: the monitor is nobody&apos;s, so there is nothing to show and nothing is sent.</>,
+        ]}
+      />
       <Card title="Good to know">
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-stone-700">
           <li>

@@ -9,6 +9,7 @@ import (
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/account"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/assess"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/condition"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/db"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/device"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/diagnosis"
@@ -42,7 +43,7 @@ type Handler struct {
 	Catalog   *i18n.Catalog
 	Devices   *device.Service
 	Plants    *plant.Service
-	Telemetry *telemetry.Service
+	Condition *condition.Evaluator
 	Diagnoses *diagnosis.Service
 }
 
@@ -92,12 +93,8 @@ func (h *Handler) GetHome(ctx context.Context, _ apigen.GetHomeRequestObject) (a
 	if err != nil {
 		return nil, httpx.Internal(err)
 	}
-	species, err := h.Plants.Species(ctx, q, p.SpeciesKey)
-	if err != nil {
-		return nil, httpx.Internal(err)
-	}
-	bands := plant.Bands(species)
-	latest, err := h.Telemetry.Latest(ctx, p.ID)
+	// The same evaluation decides the face on the monitor (package display).
+	snap, err := h.Condition.Now(ctx, q, b, p, loc, now)
 	if err != nil {
 		return nil, httpx.Internal(err)
 	}
@@ -110,15 +107,12 @@ func (h *Handler) GetHome(ctx context.Context, _ apigen.GetHomeRequestObject) (a
 	// Poll at the device's reporting frequency while in the foreground (PRD FR-2).
 	out.RefreshAfterS = int32(b.Binding.ReportIntervalMin) * 60
 
-	var reading *mood.Reading
-	if latest != nil {
-		r := telemetry.ReadingToAPI(*latest)
+	if snap.Latest != nil {
+		r := telemetry.ReadingToAPI(*snap.Latest)
 		out.LatestReading = &r
-		reading = &mood.Reading{Temperature: latest.TemperatureC, Humidity: latest.HumidityPct, SoilMoisture: latest.SoilMoisturePct}
-		// The humidity range shown next to the gauge is the one this reading is judged by.
-		bands = bands.At(latest.TemperatureC)
 	}
-	status := mood.Evaluate(reading, dev.Online, bands, now.In(loc).Hour())
+	// The humidity range shown next to the gauge is the one the reading was judged by.
+	status, bands := snap.Mood, snap.Bands
 	out.Mood = &apigen.Mood{
 		Code:     status.Code,
 		Emoji:    mood.Emoji(status.Code),

@@ -203,6 +203,12 @@ func sweep(t *testing.T, name string) string {
 type monitor struct {
 	serial string
 	seq    int
+	// face is the small screen attached to the unit ("" for none), power how the unit is
+	// supplied: "active" (plugged in, connected) or "battery" (asleep between reports).
+	face  string
+	power string
+	// inbox is the last display message the unit has seen.
+	inbox int
 }
 
 // Ids for this run's monitors: a starting point that differs from run to run, then
@@ -215,7 +221,89 @@ var (
 // newMonitor is a unit fresh from the factory: it has an id and has never been switched on.
 func newMonitor() *monitor {
 	monitors++
-	return &monitor{serial: fmt.Sprintf("Plantiemoji-%06d", firstMonitor+monitors), seq: 1}
+	id := firstMonitor + monitors
+	return &monitor{serial: fmt.Sprintf("Plantiemoji-%06d", id), seq: 1, face: fmt.Sprintf("PE-%08X", id), power: "active"}
+}
+
+// state is the unit's own view of what the server sent it (the developer tools' stand-in
+// for AWS IoT keeps it), together with where the server stands.
+func (m *monitor) state(t *testing.T) map[string]any {
+	t.Helper()
+	return dev(t, http.MethodGet, fmt.Sprintf("/iot/monitors/%s?after=%d", m.serial, m.inbox), nil)
+}
+
+// awaitCommand waits for the next display message, as a connected unit receives it.
+func (m *monitor) awaitCommand(t *testing.T) map[string]any {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if messages := m.state(t)["messages"].([]any); len(messages) > 0 {
+			next := messages[0].(map[string]any)
+			m.inbox = int(next["seq"].(float64))
+			return next["payload"].(map[string]any)
+		}
+	}
+	t.Fatalf("no display message reached %s", m.serial)
+	return nil
+}
+
+// expectSilence makes sure nothing is sent to the unit for a moment.
+func (m *monitor) expectSilence(t *testing.T) {
+	t.Helper()
+	time.Sleep(1200 * time.Millisecond)
+	if messages := m.state(t)["messages"].([]any); len(messages) > 0 {
+		t.Fatalf("a display message reached %s: %v", m.serial, messages[0])
+	}
+}
+
+// acknowledge is what the unit publishes after it wrote a command to its face, or failed to.
+func (m *monitor) acknowledge(t *testing.T, cmd map[string]any, status string, code any) map[string]any {
+	t.Helper()
+	return dev(t, http.MethodPost, "/iot/display-ack", map[string]any{
+		"schema_version": "t5.display-ack.v1", "type": "display_ack", "id": m.serial, "binding_epoch": cmd["binding_epoch"],
+		"revision": cmd["revision"], "sub_device_id": cmd["sub_device_id"], "status": status, "ts": serverNow(t).Unix(), "error_code": code,
+	})
+}
+
+// awaitState polls the unit's state until the test is satisfied with it.
+func (m *monitor) awaitState(t *testing.T, what string, ok func(state map[string]any) bool) map[string]any {
+	t.Helper()
+	var state map[string]any
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		if state = m.state(t); ok(state) {
+			return state
+		}
+	}
+	t.Fatalf("%s: %v", what, state)
+	return nil
+}
+
+// shadowDocument is what a unit on battery reads when it wakes up.
+func shadowDocument(state map[string]any) map[string]any {
+	shadow, _ := state["shadow"].(map[string]any)
+	desired, _ := shadow["desired"].(map[string]any)
+	doc, _ := desired["display"].(map[string]any)
+	return doc
+}
+
+func at(state map[string]any, key, field string) any {
+	inner, _ := state[key].(map[string]any)
+	return inner[field]
+}
+
+// answerShadow is the unit writing back what it did with the document. A shadow merges, so
+// it names every field, with null for the ones the document does not have.
+func (m *monitor) answerShadow(t *testing.T, doc map[string]any, status, code string) {
+	t.Helper()
+	result := map[string]any{"status": status, "error_code": code}
+	for _, key := range []string{"revision", "device_id", "binding_id", "binding_epoch", "sub_device_id", "evaluated_ts"} {
+		result[key] = doc[key]
+	}
+	echo := map[string]any{}
+	for _, key := range []string{"schema_version", "device_id", "binding_id", "binding_epoch", "sub_device_id", "status", "emoji",
+		"ble_command", "source_ts", "evaluated_ts", "evaluation_id", "result_kind", "revision"} {
+		echo[key] = doc[key]
+	}
+	dev(t, http.MethodPost, "/iot/monitors/"+m.serial+"/shadow", map[string]any{"reported": map[string]any{"display": echo, "apply_result": result}})
 }
 
 func (m *monitor) publish(t *testing.T, payload map[string]any) map[string]any {
@@ -243,11 +331,15 @@ func (m *monitor) report(t *testing.T, at time.Time, temp, hum, soil float64) ma
 }
 
 func (m *monitor) packet(at time.Time, temp, hum, soil float64) map[string]any {
-	return map[string]any{"type": "telemetry_batch", "ts": at.Unix(), "boot_id": "e2e", "packet_id": fmt.Sprintf("e2e-%d", m.seq), "packet_seq": m.seq,
-		"communication_mode": "NORMAL_5M", "power_mode": "active", "battery": 86, "hardware_version": "T5-1.2", "software_version": "2.1.4",
+	p := map[string]any{"type": "telemetry_batch", "ts": at.Unix(), "boot_id": "e2e", "packet_id": fmt.Sprintf("e2e-%d", m.seq), "packet_seq": m.seq,
+		"communication_mode": "NORMAL_5M", "power_mode": m.power, "battery": 86, "hardware_version": "T5-1.2", "software_version": "2.1.4",
 		"records": []any{map[string]any{"sample_seq": m.seq, "sampled_at": at.Unix(),
 			"params":  map[string]any{"temperature": temp, "humidity": hum, "light": 1200.5, "soil": map[string]any{"humidity": soil}},
 			"quality": map[string]any{"temperature": "ok", "humidity": "ok", "light": "ok", "soil": "ok"}}}}
+	if m.face != "" {
+		p["sub_device"] = map[string]any{"id": m.face, "mac": "AA:BB:CC:DD:EE:FF", "battery": 80, "software_version": "1.0.3"}
+	}
+	return p
 }
 
 // ---- flows shared by the tests -----------------------------------------------------------
@@ -357,7 +449,9 @@ func TestFreshInstallToHome(t *testing.T) {
 		t.Errorf("second bind = %+v", again)
 	}
 
-	// Its first sample shows up on the home screen with a status.
+	// Its first sample shows up on the home screen with a status. Nothing is wrong with the
+	// plant; which contented face that gives (happy, dozing, asleep) depends on the hour
+	// in London at the time this runs, so the journey checks the severity, not the face.
 	now := serverNow(t)
 	first := m.packet(now, 24.1, 60, 38)
 	if out := m.publish(t, first); out["result"] != "stored" || out["accepted"] != float64(1) {
@@ -365,7 +459,7 @@ func TestFreshInstallToHome(t *testing.T) {
 	}
 	h := c.home()
 	if h.BindingState != "bound" || h.LatestReading == nil || *h.LatestReading.TemperatureC != 24.1 ||
-		h.Device == nil || !h.Device.Online || h.Mood == nil || h.Mood.Code != "happy" || len(h.Metrics) != 3 || h.PointsBalance != 100 {
+		h.Device == nil || !h.Device.Online || h.Mood == nil || h.Mood.Severity != "ok" || len(h.Metrics) != 3 || h.PointsBalance != 100 {
 		t.Fatalf("home = %+v", h)
 	}
 	if h.DiagnosisQuota.Remaining != 5 {
@@ -594,5 +688,116 @@ func TestUnbindAndDeleteAccountClearData(t *testing.T) {
 	}
 	if h := fresh.home(); h.PointsBalance != 0 || h.BindingState != "unbound" {
 		t.Errorf("the new account inherited something: %+v", h)
+	}
+}
+
+// The monitor carries a face, a small screen. It shows what the app shows, whether the
+// monitor is plugged in (the server sends a message and waits for the acknowledgement) or
+// on battery (the monitor reads a shadow document when it wakes up), and it never shows
+// one owner's plant to the next.
+func TestTheMonitorsFaceFollowsThePlant(t *testing.T) {
+	c := newClient(t)
+	c.signIn(freshEmail())
+	m := newMonitor()
+	m.powerOn(t)
+	b := c.bind(m)
+	if c.home().Device.Display != nil {
+		t.Fatal("a face before the monitor reported a reading")
+	}
+
+	// Plugged in. A dry pot: the app and the face say the same.
+	m.report(t, serverNow(t), 24.1, 60, 9)
+	h := c.home()
+	shown := h.Device.Display
+	if shown == nil || shown.Code != "thirsty" || shown.Code != h.Mood.Code || shown.FaceId != m.face || shown.Revision != 1 ||
+		shown.BleCommand != "emoji-thirsty.gif" || shown.PowerMode != "active" {
+		t.Fatalf("display = %+v, mood = %+v", shown, h.Mood)
+	}
+	cmd := m.awaitCommand(t)
+	if cmd["schema_version"] != "t5.display.v1" || cmd["type"] != "display" || cmd["device_id"] != m.serial || cmd["sub_device_id"] != m.face ||
+		cmd["emoji"] != "thirsty" || cmd["ble_command"] != "emoji-thirsty.gif" || cmd["revision"] != float64(1) ||
+		cmd["binding_epoch"] != shown.Epoch.String() {
+		t.Fatalf("display message = %v", cmd)
+	}
+	if state := m.state(t); at(state, "delivery", "status") != "waiting_ack" {
+		t.Errorf("before the acknowledgement: %v", state["delivery"])
+	}
+	if out := m.acknowledge(t, cmd, "gatt_written", nil); out["result"] != "succeeded" {
+		t.Fatalf("acknowledgement = %v", out)
+	}
+	if out := m.acknowledge(t, cmd, "gatt_written", nil); out["result"] != "duplicate" {
+		t.Errorf("the same acknowledgement again = %v", out)
+	}
+	if state := m.state(t); at(state, "delivery", "status") != "succeeded" {
+		t.Errorf("after the acknowledgement: %v", state["delivery"])
+	}
+	// An acknowledgement that is not one is refused, and says why.
+	if out := dev(t, http.MethodPost, "/iot/display-ack", map[string]any{"id": m.serial, "type": "display_ack"}); out["result"] != "invalid" {
+		t.Errorf("a broken acknowledgement = %v", out)
+	}
+
+	// Watered: another emoji is another revision, and this time the monitor cannot reach its face.
+	advance(t, 5*time.Minute)
+	m.report(t, serverNow(t), 24.1, 60, 45)
+	cmd = m.awaitCommand(t)
+	if cmd["emoji"] == "thirsty" || cmd["revision"] != float64(2) {
+		t.Fatalf("after watering: %v", cmd)
+	}
+	if out := m.acknowledge(t, cmd, "failed", "BLE_TIMEOUT"); out["result"] != "failed" {
+		t.Fatalf("failed acknowledgement = %v", out)
+	}
+	if state := m.state(t); at(state, "delivery", "status") != "failed" || !strings.Contains(fmt.Sprint(at(state, "delivery", "last_error")), "BLE_TIMEOUT") {
+		t.Errorf("after a failed write: %v", state["delivery"])
+	}
+
+	// Unplugged. Now it sleeps between reports: nothing is sent, and what it should show
+	// waits in its shadow.
+	advance(t, 5*time.Minute)
+	m.power = "battery"
+	sentAt := serverNow(t)
+	m.report(t, sentAt, 24.1, 60, 9)
+	state := m.awaitState(t, "no shadow document for the monitor on battery", func(s map[string]any) bool {
+		return shadowDocument(s)["status"] == "ready" && shadowDocument(s)["evaluated_ts"] == float64(sentAt.Unix())
+	})
+	doc := shadowDocument(state)
+	if doc["schema_version"] != "t5.display-shadow.v1" || doc["emoji"] != "thirsty" || doc["ble_command"] != "emoji-thirsty.gif" ||
+		doc["sub_device_id"] != m.face || doc["result_kind"] != "calculated" || doc["binding_id"] == nil {
+		t.Fatalf("shadow document = %v", doc)
+	}
+	m.expectSilence(t)
+	if d := c.home().Device.Display; d == nil || d.PowerMode != "battery" || d.Code != "thirsty" {
+		t.Errorf("display for the app (which may write it over Bluetooth) = %+v", d)
+	}
+	m.answerShadow(t, doc, "written", "")
+	m.awaitState(t, "the server did not notice the monitor's answer", func(s map[string]any) bool {
+		return at(s, "shadow_sync", "status") == "device_written"
+	})
+
+	// Unbound: the app has no face to show, nothing is sent, and the shadow says so.
+	c.call(http.MethodDelete, "/devices/"+b.Device.Id.String(), nil).ok(204)
+	state = m.awaitState(t, "the shadow still shows the former owner's plant", func(s map[string]any) bool {
+		d := shadowDocument(s)
+		return d["status"] == "inactive" && d["emoji"] == nil && d["binding_id"] == nil
+	})
+	m.answerShadow(t, shadowDocument(state), "inactive", "")
+
+	// The next owner starts from nothing, and gets their own plant's face with a revision
+	// the monitor has not seen.
+	next := newClient(t)
+	next.signIn(freshEmail())
+	m.powerOn(t)
+	next.bind(m)
+	if d := next.home().Device.Display; d != nil {
+		t.Fatalf("the next owner sees a face left over: %+v", d)
+	}
+	advance(t, 5*time.Minute)
+	m.power = "active"
+	m.report(t, serverNow(t), 24.1, 60, 45)
+	cmd = m.awaitCommand(t)
+	if d := next.home().Device.Display; d == nil || d.Code == "thirsty" || d.Revision <= 2 || cmd["revision"] != float64(d.Revision) || cmd["emoji"] != d.Code {
+		t.Errorf("the next owner's face: display %+v, message %v", d, cmd)
+	}
+	if out := m.acknowledge(t, cmd, "gatt_written", nil); out["result"] != "succeeded" {
+		t.Errorf("acknowledgement for the next owner = %v", out)
 	}
 }

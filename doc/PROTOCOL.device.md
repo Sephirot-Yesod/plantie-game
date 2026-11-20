@@ -7,7 +7,7 @@ sets up AWS.
 takes in the same messages over the same route and binds devices the same way. The
 reference is plantie's `doc/PROTOCOL.plantiemoji-device.md` and its
 `server/app/services/aws_iot_telemetry_worker.py`; this document says what this backend does
-with that protocol, and what it does not do yet (section 7).
+with that protocol, and what it does not do yet (section 8).
 
 ## 1. The route
 
@@ -38,11 +38,16 @@ Settings (same names as in the plantie server):
 |---|---|---|
 | `AWS_IOT_TELEMETRY_WORKER_ENABLED` | `false` | Run the queue worker in this process |
 | `AWS_REGION`, `AWS_IOT_TELEMETRY_QUEUE_URL` | – | Where the queue is. Credentials come from the usual AWS sources (task or instance role). |
-| `AWS_IOT_TOPIC_PREFIX` | `plantie-dev` | First topic level; messages must come from `<prefix>/data/<device id>` |
+| `AWS_IOT_TOPIC_PREFIX` | `plantemoji-dev` | First topic level; messages must come from `<prefix>/data/<device id>` |
 | `AWS_IOT_TELEMETRY_MAX_AGE` | `72h` | Oldest `ts` accepted |
 | `AWS_IOT_TELEMETRY_BACKFILL_MAX_AGE` | `168h` | Oldest `sampled_at` accepted inside a batch |
 | `AWS_IOT_TELEMETRY_BATCH_MAX_RECORDS` | `24` | Samples per packet |
 | `AWS_IOT_SQS_WAIT_TIME` / `_VISIBILITY_TIMEOUT` / `_MAX_MESSAGES` | `20s` / `180s` / `10` | Long polling |
+
+**One prefix, one backend.** A topic prefix is an environment of its own: its monitors, its
+IoT rules, its queues. plantie's are `plantie-dev` and `plantie-prod`. This server must never
+be pointed at a prefix that another backend serves: the two would each take part of the
+readings from a shared queue, and both would write to the monitors' screens (section 7).
 
 ## 2. Messages the monitor sends
 
@@ -181,38 +186,239 @@ connected (it sends `state_sync` with `reason: "startup"`) → bind. If the bind
 | Reporting rhythm | 5 or 60 minutes, from `communication_mode` |
 | Signal strength | Not part of this protocol: shown as unknown |
 | Emoji status and gauge labels | Latest reading against the plant type's ranges |
+| The face on the monitor | The same emoji status, sent to the monitor (section 7); `display` of the device in the API |
 
 The PRD lets the user choose an upload frequency of 10, 30 or 60 minutes. The setting is
 stored (`report_interval_min` of the device) but **this hardware decides its rhythm itself**;
 see the next section.
 
-## 7. Not ported from plantie yet
+## 7. What the server sends to the monitor: its face
 
-plantie's server also talks **to** the monitor. None of this exists here yet, so with this
-backend alone the monitor's screen is not driven and its local rules are not configured:
+The monitor carries a small detachable screen, the **face** (plantie's "Plantiemoji", the
+`sub_device` of its messages). What the face shows is decided by the server and is the
+plant's emoji status, the same one the app shows. Formats and rules are plantie's
+(`display_mqtt_service.py`, `display_ack_worker.py`, `battery_display_shadow.py`), so the
+same firmware works; how the emoji is chosen is this backend's own (section 8).
 
-| In plantie | What it does | Needed for |
+### 7.1 What the server learns from each reading message
+
+| In the message | Meaning |
+|---|---|
+| `sub_device.id` | The face that is attached: 1 to 100 printable ASCII characters without spaces. Absent or `""`: no face. `mac`, `battery` and `software_version` of the face are checked and not used. |
+| `power_mode` | `active`: plugged in, the monitor stays connected and takes commands. `battery`: it sleeps between reports. Absent counts as `battery`, as with plantie. |
+
+- The server keeps, per monitor, the face it carries and an **epoch**: an id that is renewed
+  whenever another face is attached. Per face it keeps what the face should show and a
+  **revision** that goes up when that changes (another emoji, or the face now sits on
+  another monitor or shows another plant). Epoch and revision together name a command.
+- A face can be moved to another monitor, even one of another account. Only the screen
+  moves: the monitor that had it has none from then on.
+- Messages are ordered by their `ts`. One that arrives late changes nothing, so it cannot
+  bring back a face that has since been taken off or moved.
+- The emoji is worked out **after every reading message that carries a usable value**, from
+  the plant's newest reading. It is one of `happy`, `doze_off`, `hibernation` (nothing wrong;
+  by the hour where the owner lives), `thirsty`, `drowned`, `cold`, `frozen`, `hot`, `dry`,
+  `stuffy`. A message without a usable value leaves the face as it is.
+- Only a monitor that someone owns has a face to drive. When it is unbound, what was
+  worked out for the previous owner's plant is neither shown in the API nor sent again, and
+  the next owner starts from nothing. Revisions go on counting, so the monitor cannot take a
+  new command for one it has already shown. (There is no "clear the screen" command in this
+  protocol: the face keeps its last picture until the next command.)
+
+### 7.2 A monitor that is plugged in: display message and acknowledgement
+
+```
+this server ──publish──▶ AWS IoT Core ──MQTT──▶ monitor ──Bluetooth──▶ face
+              <prefix>/display/<device id>
+this server ◀── SQS queue ◀──IoT rule── AWS IoT Core ◀──MQTT── monitor
+                                <prefix>/display/ack/<device id>
+```
+
+The server publishes with QoS 1 and without the retain flag:
+
+```json
+{
+  "schema_version": "t5.display.v1",
+  "type": "display",
+  "device_id": "Plantiemoji-000042",
+  "binding_epoch": "0193a1f2-7c1e-7a0b-9d2e-5a1b2c3d4e5f",
+  "revision": 7,
+  "sub_device_id": "PE-1B5F244A",
+  "emoji": "thirsty",
+  "ble_command": "emoji-thirsty.gif",
+  "created_at": 1795168800
+}
+```
+
+`ble_command` is what the monitor writes to the face. Because nothing is retained, a
+monitor that was away has missed what was sent meanwhile; so **every reading message from a
+plugged-in monitor gets the current command sent again**, changed or not, and the monitor
+ignores an epoch and revision it has already shown.
+
+The monitor answers on its acknowledgement topic. A second IoT rule copies these messages to
+a queue of their own and adds the same three fields as for readings, with the device id at
+the fourth topic level:
+`SELECT *, topic(4) AS topic_device_id, topic() AS mqtt_topic, clientid() AS mqtt_client_id FROM '<prefix>/display/ack/+'`.
+
+```json
+{
+  "schema_version": "t5.display-ack.v1",
+  "type": "display_ack",
+  "id": "Plantiemoji-000042",
+  "binding_epoch": "0193a1f2-7c1e-7a0b-9d2e-5a1b2c3d4e5f",
+  "revision": 7,
+  "sub_device_id": "PE-1B5F244A",
+  "status": "gatt_written",
+  "ts": 1795168803,
+  "error_code": null
+}
+```
+
+- `status` is `gatt_written` (written to the face over Bluetooth) or `failed`. `error_code`
+  must be present: `null` with `gatt_written`, an upper-case code such as `BLE_TIMEOUT`
+  with `failed`.
+- The acknowledgement is checked as strictly as plantie checks it: a field that is not
+  listed here is an error, and topic, rule fields and `id` must name the same device. What
+  is refused stays on the queue for its dead-letter queue, which the server insists on.
+- That AWS IoT took the message proves nothing about the screen. A delivery **succeeds only
+  with the acknowledgement**. Without one within 60 seconds the command is published again,
+  three times in all; then the delivery counts as failed until the monitor's next report
+  starts a new one. A publish that fails is tried again after 60 seconds.
+- An acknowledgement of an older command, or from an earlier epoch, is ignored. Two
+  different answers to the same command are refused.
+
+### 7.3 A monitor on battery: the display shadow
+
+A sleeping monitor cannot be sent anything. When it wakes up it reports, then reads the
+**named shadow `<prefix>-display`** of its own thing, and writes back what it did.
+
+`state.desired.display`, written by the server:
+
+```json
+{
+  "schema_version": "t5.display-shadow.v1",
+  "revision": 12,
+  "device_id": "Plantiemoji-000042",
+  "binding_id": "0193a1f2-6f00-7c44-8a10-0c2d3e4f5a6b",
+  "binding_epoch": "0193a1f2-7c1e-7a0b-9d2e-5a1b2c3d4e5f",
+  "sub_device_id": "PE-1B5F244A",
+  "status": "ready",
+  "emoji": "thirsty",
+  "ble_command": "emoji-thirsty.gif",
+  "source_ts": 1795168800,
+  "evaluated_ts": 1795168800,
+  "evaluation_id": "0193a1f2-8d10-7e21-b3c4-d5e6f7a8b9c0",
+  "result_kind": "calculated"
+}
+```
+
+| `status` | Meaning | Fields that are set |
 |---|---|---|
-| Display message on `<prefix>/display/<device id>` (`t5.display.v1`), acknowledged on `…/display/ack/…` | Tells the monitor which emoji to show | The emoji on the device's own screen |
-| Named shadow `<prefix>-risk-rules` | Gives the monitor its plant profile, risk rules and communication policy (including the low-power send interval) | Local risk detection, the 5-minute / hourly switch, and making the app's "upload frequency" setting take effect |
-| Named shadows `<prefix>-plant-profile`, `<prefix>-display` | Plant conditions; the display state in battery mode | Battery-mode operation |
-| AWS IoT Jobs | Firmware updates | OTA |
-| The risk engine | Accumulated risk with memory instead of a per-reading band | The same emoji decisions as plantie |
+| `inactive` | Nothing to show: nobody owns the monitor, it reports no face, or it is plugged in (then section 7.2 applies) | `binding_id` if it has an owner |
+| `awaiting_result` | There is a face, but the monitor has not reported since it was bound | + `binding_epoch`, `sub_device_id` |
+| `unavailable` | The last report was looked at, and there is no emoji to show | + `evaluated_ts`, `evaluation_id` |
+| `ready` | Show `emoji` | all |
 
-plantie's protocol says that a monitor whose rules are "not ready" stays in `NORMAL_5M` and
-makes no local decisions. What the firmware does when the shadow does not exist at all
-should be confirmed with the firmware team before the first real device is connected.
+- `evaluated_ts` is the `ts` of the report the document answers, so a monitor that has just
+  reported can tell the answer to that report from an older document. `result_kind` is
+  `calculated`, or `retained` when the last report had no usable value and the face keeps
+  the emoji from `source_ts`.
+- `revision` goes up whenever the document changes, which is after every report.
+- A field without a value is written as `null`, which removes it from the shadow.
 
-## 8. The two HTTP upload paths
+The monitor's answer, in `state.reported`:
+
+```json
+{
+  "display": { "…": "the complete desired.display it acted on" },
+  "apply_result": {
+    "revision": 12,
+    "device_id": "Plantiemoji-000042",
+    "binding_id": "0193a1f2-6f00-7c44-8a10-0c2d3e4f5a6b",
+    "binding_epoch": "0193a1f2-7c1e-7a0b-9d2e-5a1b2c3d4e5f",
+    "sub_device_id": "PE-1B5F244A",
+    "evaluated_ts": 1795168800,
+    "status": "written",
+    "error_code": ""
+  }
+}
+```
+
+- `apply_result.status` is `written` (for a `ready` document), `inactive` (confirming any
+  other document) or `failed` with a short lower-case `error_code` such as `ble_timeout`.
+- The six identifying fields must repeat the document's. **A shadow merges what is written
+  into what is there**, so the monitor writes `null` for every field the document does not
+  have: otherwise an emoji from an earlier answer stays in `reported.display` and the
+  answer does not match.
+- The server looks for the answer every 30 seconds for up to 24 hours, then records the
+  document as unconfirmed. A monitor on battery answers after its next report, which is up
+  to an hour away.
+- The server writes `desired` only against the shadow's version, never over a document
+  with a higher `revision` than its own (that would mean two servers share the shadow, or a
+  restored database), and creates a missing shadow with a neutral `reported.bootstrap`.
+
+### 7.4 The app
+
+`display` of a device in the API (`GET /devices`, `GET /home`) is the current command:
+`face_id`, `epoch`, `revision`, `code`, `ble_command`, `power_mode`. An app near a monitor on
+battery can write `ble_command` to the face over Bluetooth itself, once per epoch and
+revision, as plantie's app does. It is absent when there is nothing to show.
+
+### 7.5 Settings
+
+Nothing is sent to monitors unless switched on. Names are plantie's where it has them.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `IOT_LINK` | `aws` | `aws`: AWS IoT's data endpoint. `simulated`: the developer tools' stand-in (section 10); refused without them |
+| `AWS_IOT_DATA_ENDPOINT` | – | The account's `…-ats.iot.<region>.amazonaws.com` data endpoint |
+| `AWS_IOT_DISPLAY_MQTT_PUBLISHER_ENABLED` | `false` | Send display messages to monitors that are plugged in |
+| `AWS_IOT_DISPLAY_ACK_WORKER_ENABLED`, `AWS_IOT_DISPLAY_ACK_QUEUE_URL` | `false`, – | Read the acknowledgement queue in this process |
+| `AWS_IOT_DISPLAY_ACK_TIMEOUT` / `AWS_IOT_DISPLAY_MQTT_RETRY` / `_MAX_ATTEMPTS` | `60s` / `60s` / `3` | Waiting for the monitor, pause after a failed publish, publishes per command |
+| `AWS_IOT_BATTERY_DISPLAY_SHADOW_ENABLED` | `false` | Keep the display shadow for monitors on battery |
+| `AWS_IOT_BATTERY_DISPLAY_SHADOW_SCOPE`, `_DEVICE_IDS` | `allowlist`, – | `allowlist`: only the listed device ids (a careful start, as plantie does it). `environment`: every monitor |
+| `AWS_IOT_BATTERY_DISPLAY_SHADOW_CONFIRM` / `_CONFIRM_TIMEOUT` | `30s` / `24h` | How often and for how long to look for the monitor's answer |
+
+The server's role needs `iot:Publish` on `topic/<prefix>/display/*`, `iot:GetThingShadow` and
+`iot:UpdateThingShadow` on `thing/*/<prefix>-display`, and the three SQS permissions of
+section 1 on the acknowledgement queue. The monitor's policy must let it subscribe to its
+display topic, publish on its acknowledgement topic and use its own shadow.
+
+Several processes may run the senders at once; each delivery and each shadow is handled by
+one of them. Run the acknowledgement worker in at least one process whenever display
+messages are switched on: without it every command is published three times and then
+recorded as unacknowledged, although the monitor showed it.
+
+## 8. Not ported from plantie yet
+
+| In plantie | What it does | Why it is not here |
+|---|---|---|
+| The risk engine | Accumulated risk with memory (reminder, warning, watch) instead of one reading against a band | A large piece of its own, and it changes how the app's status behaves as well. The emoji here comes from this backend's simpler rule: the newest reading against the plant type's ranges. The message formats do not depend on which rule chose the emoji. |
+| Named shadow `<prefix>-risk-rules` | Gives the monitor its plant profile, risk thresholds and communication policy | Its content is the risk engine's. Without it the monitor makes no local decisions and reports every five minutes (`NORMAL_5M`), so the hourly low-power rhythm is never used and the app's "upload frequency" setting has no effect. |
+| Named shadow `<prefix>-plant-profile` | The plant's ranges for temperature, air humidity, light and soil moisture | Needs light ranges in lux for every plant type. plantie's data has light as DLI and PPFD, which the import does not take over yet. |
+| AWS IoT Jobs | Firmware updates | Needs a place for firmware files and someone who releases them (an admin function). `firmware_update_available` stays `false`. |
+| `pack` in the display message | Emoji skins | No skins in this product |
+| Display events reported by the app | Records that the app wrote to a face over Bluetooth | The app can write (section 7.4), but has nowhere to report it |
+
+What the firmware does when the risk-rules and plant-profile shadows do not exist at all
+should be confirmed with the firmware team before the first real device is connected. This
+backend has been tested against the formats above with a stand-in for AWS IoT and with the
+AWS SDK against a fake endpoint, **not against AWS itself or a real monitor**.
+
+## 9. The two HTTP upload paths
 
 `POST /api/v1/devices/{device_id}/readings` (the owner's app uploads) and
 `POST /api/v1/ingest/devices/{serial}/readings` (a device uploads with `X-Device-Key`) are
 part of the API for hardware without its own cloud connection. **This hardware uses neither.**
 They share the ingest service with the route above, so the rules for readings are the same.
+A device on these paths says nothing about a face, so none is driven for it.
 
-## 9. Testing without hardware
+## 10. Testing without hardware
 
-A server built with developer tools (`make run`) has two endpoints that stand in for AWS:
+A server built with developer tools (`make run`) has endpoints that stand in for AWS in both
+directions.
+
+**From the monitor:**
 
 | Endpoint | Body | Stands in for |
 |---|---|---|
@@ -221,5 +427,19 @@ A server built with developer tools (`make run`) has two endpoints that stand in
 
 Both answer with what the worker would have done: `stored`, `nothing` (duplicates or no
 values), `ignored` (no samples), `retry` (kept on the queue), `not_bound` (dropped) or
-`invalid` with the reason. The simulator's Device Lab sends its readings this way by
-default, and `make e2e` walks the acceptance journeys with it.
+`invalid` with the reason.
+
+**To the monitor** (with `IOT_LINK=simulated`, the local default): the server publishes and
+writes shadows into a stand-in for AWS IoT inside its own process, with the merge and
+version rules of real shadows, and the caller plays the monitor:
+
+| Endpoint | Body | Stands in for |
+|---|---|---|
+| `GET /dev/v1/iot/monitors/{serial}?after=<seq>` | – | The monitor's view: display messages published to it, its display shadow, and where the server's delivery and shadow stand |
+| `POST /dev/v1/iot/display-ack` | What the monitor publishes on its acknowledgement topic (section 7.2) | The second IoT rule and its queue; answers `succeeded`, `failed`, `duplicate`, `ignored`, `retry` or `invalid` |
+| `POST /dev/v1/iot/monitors/{serial}/shadow` | `{"reported": {…}}` | The monitor writing to its display shadow (section 7.3) |
+
+The simulator's Device Lab reports this way by default and gives every virtual monitor a
+face: it draws what the monitor wrote to it, lets you unplug the monitor, swap or remove
+the face, and make the monitor fail or stay silent. `make e2e` walks the acceptance
+journeys on the same endpoints.

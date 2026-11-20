@@ -120,6 +120,32 @@ type Config struct {
 	IoTSQSMaxMessages  int
 	IoTSQSErrorSleep   time.Duration
 
+	// The other direction: what the server sends to a monitor, which is the face on its
+	// screen (package display; same settings as the plantie server where it has them).
+	// IoTLink says how monitors are reached: through AWS IoT's data endpoint, or through
+	// the stand-in that the developer tools provide.
+	IoTLink         string
+	IoTDataEndpoint string // the account's "ats" data endpoint, a host name or an https URL
+	// A monitor that is plugged in gets a message on <prefix>/display/<device id> and
+	// acknowledges on <prefix>/display/ack/<device id>, which a second IoT rule copies to
+	// its own queue.
+	DisplayPublisherEnabled bool
+	DisplayPoll             time.Duration
+	DisplayRetry            time.Duration
+	DisplayMaxAttempts      int
+	DisplayAckTimeout       time.Duration
+	DisplayAckWorkerEnabled bool
+	DisplayAckQueueURL      string
+	// A monitor on battery reads the named shadow <prefix>-display when it wakes up.
+	// The scope is "allowlist" (only the listed device ids, for a careful start) or
+	// "environment" (every monitor).
+	DisplayShadowEnabled        bool
+	DisplayShadowScope          string
+	DisplayShadowDeviceIDs      []string
+	DisplayShadowPoll           time.Duration
+	DisplayShadowConfirm        time.Duration
+	DisplayShadowConfirmTimeout time.Duration
+
 	DevToolsEnabled bool
 	DevToolsToken   string
 }
@@ -213,7 +239,7 @@ func FromEnv() (*Config, error) {
 		IoTWorkerEnabled:   r.boolean("AWS_IOT_TELEMETRY_WORKER_ENABLED", false),
 		AWSRegion:          r.str("AWS_REGION", ""),
 		IoTQueueURL:        r.str("AWS_IOT_TELEMETRY_QUEUE_URL", ""),
-		IoTTopicPrefix:     strings.Trim(r.str("AWS_IOT_TOPIC_PREFIX", "plantie-dev"), "/"),
+		IoTTopicPrefix:     strings.Trim(r.str("AWS_IOT_TOPIC_PREFIX", "plantemoji-dev"), "/"),
 		IoTMaxAge:          r.duration("AWS_IOT_TELEMETRY_MAX_AGE", 72*time.Hour),
 		IoTBackfillMaxAge:  r.duration("AWS_IOT_TELEMETRY_BACKFILL_MAX_AGE", 7*24*time.Hour),
 		IoTBatchMaxRecords: r.integer("AWS_IOT_TELEMETRY_BATCH_MAX_RECORDS", 24),
@@ -221,6 +247,23 @@ func FromEnv() (*Config, error) {
 		IoTSQSVisibility:   r.duration("AWS_IOT_SQS_VISIBILITY_TIMEOUT", 180*time.Second),
 		IoTSQSMaxMessages:  r.integer("AWS_IOT_SQS_MAX_MESSAGES", 10),
 		IoTSQSErrorSleep:   r.duration("AWS_IOT_SQS_ERROR_SLEEP", 5*time.Second),
+
+		IoTLink:                 r.str("IOT_LINK", IoTLinkAWS),
+		IoTDataEndpoint:         strings.TrimRight(r.str("AWS_IOT_DATA_ENDPOINT", ""), "/"),
+		DisplayPublisherEnabled: r.boolean("AWS_IOT_DISPLAY_MQTT_PUBLISHER_ENABLED", false),
+		DisplayPoll:             r.duration("AWS_IOT_DISPLAY_MQTT_POLL", time.Second),
+		DisplayRetry:            r.duration("AWS_IOT_DISPLAY_MQTT_RETRY", 60*time.Second),
+		DisplayMaxAttempts:      r.integer("AWS_IOT_DISPLAY_MQTT_MAX_ATTEMPTS", 3),
+		DisplayAckTimeout:       r.duration("AWS_IOT_DISPLAY_ACK_TIMEOUT", 60*time.Second),
+		DisplayAckWorkerEnabled: r.boolean("AWS_IOT_DISPLAY_ACK_WORKER_ENABLED", false),
+		DisplayAckQueueURL:      r.str("AWS_IOT_DISPLAY_ACK_QUEUE_URL", ""),
+
+		DisplayShadowEnabled:        r.boolean("AWS_IOT_BATTERY_DISPLAY_SHADOW_ENABLED", false),
+		DisplayShadowScope:          r.str("AWS_IOT_BATTERY_DISPLAY_SHADOW_SCOPE", ShadowScopeAllowlist),
+		DisplayShadowDeviceIDs:      r.list("AWS_IOT_BATTERY_DISPLAY_SHADOW_DEVICE_IDS"),
+		DisplayShadowPoll:           r.duration("AWS_IOT_BATTERY_DISPLAY_SHADOW_POLL", 2*time.Second),
+		DisplayShadowConfirm:        r.duration("AWS_IOT_BATTERY_DISPLAY_SHADOW_CONFIRM", 30*time.Second),
+		DisplayShadowConfirmTimeout: r.duration("AWS_IOT_BATTERY_DISPLAY_SHADOW_CONFIRM_TIMEOUT", 24*time.Hour),
 
 		DevToolsEnabled: r.boolean("DEV_TOOLS_ENABLED", false),
 		DevToolsToken:   r.str("DEV_TOOLS_TOKEN", ""),
@@ -312,6 +355,7 @@ func (c *Config) Validate() error {
 			bad("AWS_IOT_SQS_WAIT_TIME must be 0 to 20s, AWS_IOT_SQS_MAX_MESSAGES 1 to 10, AWS_IOT_SQS_VISIBILITY_TIMEOUT 1s to 12h")
 		}
 	}
+	c.validateDownlink(bad)
 	if c.IngestMaxBatch < 1 || c.IngestMaxBatch > 500 {
 		bad("INGEST_MAX_BATCH must be between 1 and 500 (the API contract's limit)")
 	}
@@ -343,6 +387,77 @@ func (c *Config) Validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// validateDownlink checks the settings for what the server sends to monitors.
+func (c *Config) validateDownlink(bad func(format string, args ...any)) {
+	if c.IoTLink != IoTLinkAWS && c.IoTLink != IoTLinkSimulated {
+		bad("IOT_LINK must be aws or simulated (got %q)", c.IoTLink)
+	}
+	if c.IoTLink == IoTLinkSimulated && !c.DevToolsEnabled {
+		bad("IOT_LINK=simulated is the developer tools' stand-in for AWS IoT and needs DEV_TOOLS_ENABLED")
+	}
+	if c.DisplayPoll <= 0 || c.DisplayRetry <= 0 || c.DisplayAckTimeout <= 0 || c.DisplayMaxAttempts < 1 {
+		bad("AWS_IOT_DISPLAY_MQTT_POLL, AWS_IOT_DISPLAY_MQTT_RETRY and AWS_IOT_DISPLAY_ACK_TIMEOUT must be positive, AWS_IOT_DISPLAY_MQTT_MAX_ATTEMPTS at least 1")
+	}
+	if c.DisplayShadowPoll <= 0 || c.DisplayShadowConfirm <= 0 || c.DisplayShadowConfirmTimeout <= 0 {
+		bad("AWS_IOT_BATTERY_DISPLAY_SHADOW_POLL, _CONFIRM and _CONFIRM_TIMEOUT must be positive")
+	}
+	if c.SendsToMonitors() && c.IoTLink == IoTLinkAWS {
+		if c.AWSRegion == "" || c.IoTDataEndpoint == "" {
+			bad("sending to monitors (AWS_IOT_DISPLAY_MQTT_PUBLISHER_ENABLED, AWS_IOT_BATTERY_DISPLAY_SHADOW_ENABLED) needs AWS_REGION and AWS_IOT_DATA_ENDPOINT")
+		}
+		if strings.HasPrefix(c.IoTDataEndpoint, "http://") {
+			bad("AWS_IOT_DATA_ENDPOINT must be a host name or an https URL")
+		}
+	}
+	if c.DisplayAckWorkerEnabled && c.IoTLink == IoTLinkAWS && (c.AWSRegion == "" || c.DisplayAckQueueURL == "") {
+		bad("AWS_IOT_DISPLAY_ACK_WORKER_ENABLED needs AWS_REGION and AWS_IOT_DISPLAY_ACK_QUEUE_URL")
+	}
+	if c.DisplayShadowEnabled {
+		switch c.DisplayShadowScope {
+		case ShadowScopeAllowlist:
+			if len(c.DisplayShadowDeviceIDs) == 0 {
+				bad("AWS_IOT_BATTERY_DISPLAY_SHADOW_SCOPE=allowlist needs AWS_IOT_BATTERY_DISPLAY_SHADOW_DEVICE_IDS")
+			}
+		case ShadowScopeEnvironment:
+			if len(c.DisplayShadowDeviceIDs) > 0 {
+				bad("AWS_IOT_BATTERY_DISPLAY_SHADOW_DEVICE_IDS must be empty when the scope is environment")
+			}
+		default:
+			bad("AWS_IOT_BATTERY_DISPLAY_SHADOW_SCOPE must be allowlist or environment (got %q)", c.DisplayShadowScope)
+		}
+		// AWS IoT allows 64 characters for the name of a shadow.
+		if len(c.DisplayShadowName()) > 64 {
+			bad("AWS_IOT_TOPIC_PREFIX is too long for the shadow name %q (64 characters at most)", c.DisplayShadowName())
+		}
+	}
+}
+
+// How monitors are reached.
+const (
+	IoTLinkAWS       = "aws"
+	IoTLinkSimulated = "simulated"
+)
+
+// Which monitors get the battery shadow.
+const (
+	ShadowScopeAllowlist   = "allowlist"
+	ShadowScopeEnvironment = "environment"
+)
+
+// SendsToMonitors reports whether anything is configured to be sent to monitors.
+func (c *Config) SendsToMonitors() bool { return c.DisplayPublisherEnabled || c.DisplayShadowEnabled }
+
+// DisplayShadowName is the named shadow a battery-powered monitor reads its face from.
+func (c *Config) DisplayShadowName() string { return c.IoTTopicPrefix + "-display" }
+
+// DisplayShadowFor reports whether the monitor with this id is given the battery shadow.
+func (c *Config) DisplayShadowFor(deviceID string) bool {
+	if !c.DisplayShadowEnabled {
+		return false
+	}
+	return c.DisplayShadowScope == ShadowScopeEnvironment || slices.Contains(c.DisplayShadowDeviceIDs, deviceID)
 }
 
 // reader collects parse errors so that all of them are reported at once.

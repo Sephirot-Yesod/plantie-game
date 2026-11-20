@@ -22,6 +22,7 @@ import (
 	// carry the zone database in the binary instead of relying on the host image.
 	_ "time/tzdata"
 
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/awsiot"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/devtools"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/i18n"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/iotingest"
@@ -172,6 +173,17 @@ func assemble(ctx context.Context, cfg *config.Config, logger *slog.Logger, data
 		Notifier: tools.WrapNotifier(newNotifier(cfg, logger)),
 		Version:  version,
 	}
+	// The way to the monitors: AWS IoT's data endpoint, or the developer tools' stand-in.
+	switch {
+	case cfg.IoTLink == config.IoTLinkSimulated:
+		deps.IoTLink = tools.Link()
+	case cfg.SendsToMonitors():
+		link, err := awsiot.New(ctx, cfg)
+		if err != nil {
+			return nil, nil, err
+		}
+		deps.IoTLink = link
+	}
 	if cfg.StorageConfigured() {
 		store, err := blob.NewS3(ctx, cfg, logger)
 		if err != nil {
@@ -251,7 +263,7 @@ func serve(ctx context.Context) error {
 	}
 	// The monitors report through AWS IoT; this reads the queue its rule writes to.
 	if cfg.IoTWorkerEnabled {
-		queue, err := iotingest.NewSQS(ctx, cfg)
+		queue, err := iotingest.NewSQS(ctx, cfg, cfg.IoTQueueURL)
 		if err != nil {
 			return err
 		}
@@ -260,7 +272,26 @@ func serve(ctx context.Context) error {
 			return err
 		}
 		logger.Info("device message queue is ready", "max_receive_count", setup.MaxReceiveCount)
-		worker := &iotingest.Worker{Queue: queue, Service: app.IoT, Log: logger, ErrorSleep: cfg.IoTSQSErrorSleep}
+		worker := &iotingest.Worker{Name: "device message", Queue: queue, Handler: app.IoT.Handler(), Log: logger, ErrorSleep: cfg.IoTSQSErrorSleep}
+		go worker.Run(ctx)
+	}
+	// The other direction: what the face on a monitor shows. Monitors that are plugged in
+	// acknowledge what they were sent, through a queue of its own.
+	app.Display.Run(ctx)
+	if cfg.DisplayAckWorkerEnabled && cfg.IoTLink == config.IoTLinkAWS {
+		queue, err := iotingest.NewSQS(ctx, cfg, cfg.DisplayAckQueueURL)
+		if err != nil {
+			return err
+		}
+		setup, err := queue.Check(ctx, 0)
+		if err != nil {
+			return err
+		}
+		logger.Info("display acknowledgement queue is ready", "max_receive_count", setup.MaxReceiveCount)
+		worker := &iotingest.Worker{
+			Name: "display acknowledgement", Queue: queue, Handler: iotingest.AckHandler(app.Display), Log: logger,
+			ErrorSleep: cfg.IoTSQSErrorSleep,
+		}
 		go worker.Run(ctx)
 	}
 
@@ -276,7 +307,8 @@ func serve(ctx context.Context) error {
 	go func() {
 		logger.Info("listening", "addr", cfg.HTTPAddr, "environment", cfg.Environment, "version", version,
 			"developer_tools", devtools.Compiled && cfg.DevToolsEnabled, "scheduler", cfg.SchedulerEnabled,
-			"device_message_worker", cfg.IoTWorkerEnabled)
+			"device_message_worker", cfg.IoTWorkerEnabled, "display_publisher", cfg.DisplayPublisherEnabled && app.Display.Link != nil,
+			"display_shadow", cfg.DisplayShadowEnabled && app.Display.Link != nil)
 		errCh <- srv.ListenAndServe()
 	}()
 

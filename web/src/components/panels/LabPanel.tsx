@@ -9,21 +9,25 @@ import { useEffect, useState } from "react";
 import { errorText } from "@/lib/api/client";
 import { dev, loadDevState } from "@/lib/api/dev";
 import {
+  type AnswerMode,
   backfill,
   createVirtualDevices,
+  faceOf,
   forgetDevice,
   type LabDevice,
   labStore,
   type LabValues,
   note,
   patchDevice,
+  powerOf,
   powerOn,
+  type PowerMode,
   PRESETS,
-  sendNow,
   signalLevel,
   syncRemote,
   type UploadPath,
 } from "@/lib/lab";
+import { FACE_ART, type MonitorState, monitorStore, refreshMonitor, reportNow } from "@/lib/monitor";
 import { bumpData, dataStore, sessionStore } from "@/lib/state";
 import { useStore } from "@/lib/store";
 
@@ -38,6 +42,153 @@ const SLIDERS: { key: keyof LabValues; label: string; min: number; max: number; 
 ];
 
 const OFFLINE_ADVANCE_SECONDS = 2 * 3600 + 5 * 60; // the server calls a device offline after two hours without data
+
+// Where the server stands with getting the face to this monitor, in words.
+function serverSide(power: PowerMode, state: MonitorState | undefined): { tone: "green" | "amber" | "red" | undefined; text: string } {
+  if (!state) return { tone: undefined, text: "nothing sent yet" };
+  // What the server last heard from the monitor itself decides everything else.
+  if (state.face && state.face.face_id === null) return { tone: undefined, text: "the monitor reported no face: nothing is sent" };
+  if (power === "active") {
+    if (!state.publisher) return { tone: "amber", text: "display messages are switched off on the server" };
+    const d = state.delivery;
+    if (!d) return { tone: undefined, text: "nothing sent yet" };
+    const revision = d.revision === null ? "" : ` · revision ${d.revision}`;
+    switch (d.status) {
+      case "succeeded":
+        return { tone: "green", text: `display message acknowledged${revision}` };
+      case "waiting_ack":
+        return { tone: "amber", text: `display message published, waiting for the monitor (attempt ${d.attempts})${revision}` };
+      case "failed":
+        return { tone: "red", text: `not delivered: ${d.last_error ?? "failed"}` };
+      default:
+        return { tone: "amber", text: `display message ${d.status}${d.last_error ? `: ${d.last_error}` : ""}` };
+    }
+  }
+  if (!state.shadows) return { tone: "amber", text: "the battery shadow is switched off on the server for this monitor" };
+  const s = state.shadow_sync;
+  if (!s) return { tone: undefined, text: "no shadow written yet" };
+  const revision = ` · shadow revision ${s.revision}`;
+  switch (s.status) {
+    case "device_written":
+      return { tone: "green", text: `the monitor confirmed writing it${revision}` };
+    case "device_inactive":
+      return { tone: "green", text: `the monitor confirmed there is nothing to show${revision}` };
+    case "device_failed":
+      return { tone: "red", text: `the monitor could not write it${revision}` };
+    case "cloud_saved":
+      return { tone: "amber", text: `shadow written, waiting for the monitor's answer${revision}` };
+    default:
+      return { tone: "amber", text: `shadow ${s.status}${s.last_error ? `: ${s.last_error}` : ""}${revision}` };
+  }
+}
+
+// The monitor's face: the small detachable screen the server keeps up to date.
+function FaceBlock({ device }: { device: LabDevice }) {
+  const monitors = useStore(monitorStore);
+  const state = monitors[device.serial];
+  const face = faceOf(device);
+  const power = powerOf(device);
+  const status = serverSide(power, state);
+
+  useEffect(() => {
+    void refreshMonitor(device.serial);
+  }, [device.serial]);
+
+  const shown = face.attached ? device.screen : undefined;
+  return (
+    <div className="mt-4 border-t border-stone-100 pt-3 text-sm" data-testid="face-block">
+      <div className="flex flex-wrap items-start gap-4">
+        <div
+          className="flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border border-stone-300 bg-stone-900 text-stone-100"
+          title="What the face shows: the last command the monitor wrote to it"
+          data-testid="face-screen"
+        >
+          {face.attached ? (
+            <>
+              <span className="text-3xl leading-none">{shown ? (FACE_ART[shown.code] ?? "🌱") : "·"}</span>
+              <span className="mt-1 text-[10px] text-stone-300">{shown ? shown.code : "blank"}</span>
+            </>
+          ) : (
+            <span className="px-1 text-center text-[10px] text-stone-400">no face attached</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="text-stone-600">
+            <span className="font-semibold text-stone-800">Face</span>{" "}
+            {shown ? (
+              <span data-testid="face-shown">
+                shows <Mono>{shown.command}</Mono> · revision {shown.revision} · written {shown.at} from the{" "}
+                {shown.via === "message" ? "display message" : "shadow"}
+              </span>
+            ) : (
+              <span>nothing written to it yet</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <label className="flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                className="accent-lime-600"
+                checked={face.attached}
+                onChange={(e) => patchDevice(device.serial, { face: { ...face, attached: e.target.checked } })}
+              />
+              attached
+            </label>
+            <span>
+              id <Mono>{face.id}</Mono>
+            </span>
+            <Button
+              title="Puts a different face on the monitor: a new id, so the server starts a new epoch"
+              onClick={() =>
+                patchDevice(device.serial, {
+                  face: { attached: true, id: `PE-${Math.random().toString(16).slice(2, 10).toUpperCase()}` },
+                  screen: undefined,
+                })
+              }
+            >
+              Swap face
+            </Button>
+            <label className="flex items-center gap-1.5">
+              Power
+              <select
+                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm"
+                value={power}
+                onChange={(e) => patchDevice(device.serial, { power: e.target.value as PowerMode })}
+              >
+                <option value="active">plugged in (connected)</option>
+                <option value="battery">on battery (sleeps)</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5">
+              Monitor
+              <select
+                className="rounded-lg border border-stone-300 bg-white px-2 py-1 text-sm"
+                value={device.answer ?? "ack"}
+                onChange={(e) => patchDevice(device.serial, { answer: e.target.value as AnswerMode })}
+              >
+                <option value="ack">writes to the face and confirms</option>
+                <option value="fail">fails to write (Bluetooth)</option>
+                <option value="silent">does not answer</option>
+              </select>
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-stone-600">
+            <span>Server:</span>
+            <Chip tone={status.tone}>
+              <span data-testid="face-server">{status.text}</span>
+            </Chip>
+            <button className="text-lime-700 underline" onClick={() => void refreshMonitor(device.serial)}>
+              refresh
+            </button>
+          </div>
+          {device.path !== "iot" ? (
+            <p className="text-xs text-amber-700">The face is kept up to date only for a monitor that reports through AWS IoT: the HTTP paths say nothing about it.</p>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function DeviceCard({ device }: { device: LabDevice }) {
   const lab = useStore(labStore);
@@ -145,6 +296,8 @@ function DeviceCard({ device }: { device: LabDevice }) {
         </div>
       </div>
 
+      <FaceBlock device={device} />
+
       <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-stone-100 pt-3 text-sm">
         <span className="text-stone-600">Upload as</span>
         {(
@@ -167,7 +320,7 @@ function DeviceCard({ device }: { device: LabDevice }) {
       ) : null}
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button tone="primary" disabled={working || !!busy} onClick={() => void run(() => sendNow(device.serial))}>
+        <Button tone="primary" disabled={working || !!busy} onClick={() => void run(() => reportNow(device.serial))}>
           Send now
         </Button>
         {device.streaming ? (
@@ -258,7 +411,9 @@ export function LabPanel() {
         <>
           Virtual plantemoji monitors. Create one, bind it on the phone, then drive its sensors from here. Readings are stamped with the{" "}
           <b>server&apos;s</b> time (see Dev Tools: the clock can be moved). By default a monitor reports the way the hardware does: it publishes
-          messages of the plantie device protocol, and a developer endpoint stands in for AWS IoT and its queue. Backfill fills the past (over HTTP)
+          messages of the plantie device protocol, and a developer endpoint stands in for AWS IoT and its queue. Each monitor carries a{" "}
+          <b>face</b>, its small screen: the server sends it the plant&apos;s mood, as a display message while the monitor is plugged in and through
+          a shadow document while it runs on battery, and the Lab answers the way the firmware does. Backfill fills the past (over HTTP)
           with a daily temperature curve and a watering sawtooth that end at the values the sliders show. <b>Go offline</b> stops streaming and moves
           the server clock 2 h 5 min ahead, because &quot;offline&quot; means no data for more than two hours; a monitor that has been silent that
           long must <b>report in</b> before it can be bound.

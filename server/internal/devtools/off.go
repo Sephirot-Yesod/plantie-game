@@ -9,6 +9,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/display"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/clock"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/notify"
@@ -33,6 +34,9 @@ func Setup(_ context.Context, cfg *config.Config, _ *pg.DB, log *slog.Logger) (*
 
 // Clock returns the real clock.
 func (*Tools) Clock() clock.Clock { return clock.System{} }
+
+// Link returns nothing: a release build has no stand-in for AWS IoT.
+func (*Tools) Link() display.Link { return nil }
 
 // WrapNotifier returns the notifier unchanged.
 func (*Tools) WrapNotifier(n notify.Notifier) notify.Notifier { return n }

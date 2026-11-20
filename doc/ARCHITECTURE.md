@@ -36,6 +36,9 @@ plantie-game/
 │   │   │                        entitlement, quota, home, i18n, appconfig, events
 │   │   ├── assess/, mood/       pure logic: band model (with vapour pressure deficit), emoji status
 │   │   ├── iotingest/           the monitors' own messages: parser, queue worker, SQS client
+│   │   ├── condition/           "how is the plant doing now": shared by the home screen and the face
+│   │   ├── display/             the face on the monitor: what it shows, delivery, acknowledgements, shadow
+│   │   ├── awsiot/, iotsim/     the way to the monitors: AWS IoT's data endpoint, and its stand-in
 │   │   ├── devtools/            developer endpoints (build tag `devtools`)
 │   │   └── testkit/             test harness
 │   ├── scripts/                 qa.sh, gen-check.sh, e2e.sh
@@ -158,6 +161,18 @@ owner binds the same monitor again within the retention period, the old plant is
   an owner. What leaves the queue is decided per message: stored or useless is deleted,
   invalid is left to the dead-letter policy, and a fresh sample of a monitor nobody owns yet
   stays for a few minutes so that whoever is binding it sees data at once.
+- **The face** (`internal/display`): every reading message says which face (the small
+  screen) the monitor carries and whether it is plugged in. The plant's mood is worked out
+  once (`internal/condition`) for the app's home screen and for the face. One row per face
+  holds what it should show and a revision; one row per monitor holds the delivery. A
+  monitor that is plugged in is sent a display message, published outside any transaction
+  from an outbox row claimed with `SKIP LOCKED`, and the delivery succeeds only with the
+  monitor's acknowledgement (a second queue). A monitor on battery reads a shadow document,
+  written against the shadow's version and confirmed from what the monitor reports back.
+  Unbinding forgets the target in the same transaction (a hook of the device service), so
+  the next owner's monitor is never sent the previous owner's plant. All of it is off unless
+  configured, and the way to the monitors is an interface (`display.Link`) with an AWS
+  implementation and an in-memory one for tests and the simulator.
 - **Ingest** (`internal/telemetry`): one service behind three ways in (device messages, and
   two HTTP uploads for hardware without its own connection). Each reading is judged on its
   own; one `INSERT … SELECT FROM unnest(…) ON CONFLICT DO NOTHING` per batch, in time order;
@@ -241,7 +256,8 @@ Designed so that they add tables and packages without reshaping what exists:
 | Sign-in code checked against a hash inside a client-held token | Code stored server-side with an attempt counter | The old scheme can be brute-forced offline |
 | A device is claimed by anyone who knows its id, also one never switched on | Same rule (the hardware is the same), but only a device that reported in during the last two hours, with attempts limited | Ids are sequential; unsold units must not be claimable |
 | Air humidity judged by VPD with accumulated risk and hysteresis (risk engine) | VPD too, but as a simple band per reading | The risk engine is not ported yet; the data and the API are ready for it |
-| The server drives the device's screen and rules (display messages, named shadows, OTA) | Not ported yet | See `PROTOCOL.device.md`, "Not ported from plantie" |
+| The server drives the device's screen (display messages with acknowledgements, a shadow for battery mode) | Same formats and rules, so the same firmware works; the emoji comes from this backend's simpler status rule | The face is the product's main visible function |
+| The server gives the device its rules and reporting rhythm (risk-rules and plant-profile shadows) and firmware updates (OTA) | Not ported yet | See `PROTOCOL.device.md`, "Not ported from plantie" |
 | Mixed error shapes, exception text in responses | One envelope with stable codes; causes go to the log only | Clients can rely on it and localise by code |
 | No API version, hand-written API document | `/api/v1` and an enforced OpenAPI contract | A native app cannot be redeployed with the server |
 | Migrations cannot build an empty database | They can; every test starts from one | Reproducibility |

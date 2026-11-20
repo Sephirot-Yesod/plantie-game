@@ -7,6 +7,11 @@
 //           rule and the queue; behind it runs the code that reads the real queue.
 //   app     POST /devices/{id}/readings            (HTTP: an app uploading for the device)
 //   device  POST /ingest/devices/{serial}/readings (HTTP: a device uploading with a key)
+//
+// On the iot path a virtual monitor is also the receiving end. Its messages say which face
+// (the small screen) it carries and whether it is plugged in; the server then sends it what
+// the face should show, and the Lab does what the firmware does: write it to the "face",
+// acknowledge, or read the shadow when on battery (see monitor.ts).
 
 import { api, rawCall, unwrap } from "./api/client";
 import { dev, noteServerTime, serverNow, serverNowEstimate, type DevDeviceCreated, type DevDeviceRow } from "./api/dev";
@@ -53,6 +58,18 @@ export interface LabDevice {
   ingest_key: string;
   // Counts the samples this monitor has taken (sample_seq in its messages).
   seq?: number;
+  // The face: the detachable screen (sub_device in the monitor's messages).
+  face?: LabFace;
+  // "active": plugged in and connected, the server sends display messages.
+  // "battery": asleep between reports, reads its display shadow after each report.
+  power?: PowerMode;
+  // How the monitor answers what it is sent.
+  answer?: AnswerMode;
+  // What the face shows right now: the last command the monitor wrote to it.
+  screen?: LabScreen;
+  // Bookkeeping of the receiving end: the last display message and shadow revision handled.
+  inboxSeq?: number;
+  shadowRevision?: number;
   values: LabValues;
   // The reporting interval the device currently uses. It follows what the server asks
   // for in `desired.report_interval_min` after each upload.
@@ -61,6 +78,35 @@ export interface LabDevice {
   streamEverySec: number;
   streaming: boolean;
   last?: { at: string; ok: boolean; text: string };
+}
+
+export type PowerMode = "active" | "battery";
+export type AnswerMode = "ack" | "fail" | "silent";
+
+export interface LabFace {
+  attached: boolean;
+  id: string;
+}
+
+export interface LabScreen {
+  code: string; // the status code, e.g. thirsty
+  command: string; // what was written to the face, e.g. emoji-thirsty.gif
+  revision: number;
+  via: "message" | "shadow";
+  at: string;
+}
+
+// The face a virtual monitor comes with.
+export function defaultFace(serial: string): LabFace {
+  return { attached: true, id: `PE-${serial.slice(-8)}` };
+}
+
+export function faceOf(device: LabDevice): LabFace {
+  return device.face ?? defaultFace(device.serial);
+}
+
+export function powerOf(device: LabDevice): PowerMode {
+  return device.power ?? "active";
 }
 
 export interface LabState {
@@ -232,10 +278,14 @@ async function publishReadings(device: LabDevice, readings: ReadingInput[]): Pro
       packet_id: `lab-${seq}`,
       packet_seq: seq,
       communication_mode: chunk.length > 1 ? "ECO_60M" : "NORMAL_5M",
-      power_mode: "active",
+      power_mode: powerOf(device),
       battery: Math.round(device.values.battery_pct),
       hardware_version: "T5-1.2",
       software_version: FIRMWARE_VERSION,
+      // The face that is attached; a monitor without one leaves the field out.
+      ...(faceOf(device).attached
+        ? { sub_device: { id: faceOf(device).id, mac: "AA:BB:CC:DD:EE:FF", battery: 80, software_version: "1.0.3" } }
+        : {}),
       records,
     });
     patchDevice(device.serial, { seq });

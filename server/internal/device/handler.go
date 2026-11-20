@@ -5,6 +5,7 @@ import (
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/mood"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/plant"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/quota"
 )
@@ -45,6 +46,12 @@ func (s *Service) ToAPI(b Bound) apigen.Device {
 		out.ReportedIntervalMin = &v
 	}
 	out.LastSeenAt = d.LastSeenAt
+	if f := b.Display; f != nil {
+		out.Display = &apigen.DeviceDisplay{
+			FaceId: f.FaceID, Epoch: f.Epoch, Revision: f.Revision, Code: f.Emoji, Emoji: mood.Emoji(f.Emoji),
+			BleCommand: mood.FaceFile(f.Emoji), PowerMode: f.PowerMode, UpdatedAt: f.UpdatedAt,
+		}
+	}
 	return out
 }
 

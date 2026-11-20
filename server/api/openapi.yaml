@@ -1101,6 +1101,32 @@ components:
         reported_interval_min: { type: integer, format: int32, description: The interval the device last said it uses. }
         bound_at: { $ref: '#/components/schemas/Timestamp' }
         plant_id: { type: string, format: uuid }
+        display: { $ref: '#/components/schemas/DeviceDisplay' }
+
+    DeviceDisplay:
+      type: object
+      description: >-
+        What the face (the small screen on the monitor) should show now. Absent when the
+        monitor carries no face or has not reported a usable reading since it was bound.
+        A monitor that is plugged in is sent this by the server. A monitor on battery sleeps:
+        the app writes `ble_command` to the face over Bluetooth when it is near, once per
+        `epoch` and `revision`.
+      required: [face_id, epoch, revision, code, emoji, ble_command, power_mode, updated_at]
+      properties:
+        face_id: { type: string, description: The id of the face that is attached (the sub-device of the hardware). }
+        epoch:
+          type: string
+          format: uuid
+          description: Renewed whenever another face is attached to the monitor.
+        revision:
+          type: integer
+          format: int64
+          description: Goes up when the face is to show something else. Write to the face once per epoch and revision.
+        code: { type: string, description: 'The status code, as in Mood.code.', example: thirsty }
+        emoji: { type: string, description: A Unicode emoji for clients without the artwork. }
+        ble_command: { type: string, description: The name of the animation to write to the face., example: emoji-thirsty.gif }
+        power_mode: { type: string, description: 'Open set: active (plugged in), battery.' }
+        updated_at: { $ref: '#/components/schemas/Timestamp' }
 
     DeviceList:
       type: object

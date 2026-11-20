@@ -17,6 +17,7 @@ import (
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/apigen"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/i18n"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/iotsim"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/blob"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/clock"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
@@ -40,6 +41,9 @@ type App struct {
 	Outbox *notify.Recorder
 	// Blobs holds uploaded profile pictures.
 	Blobs *blob.Memory
+	// Cloud stands in for AWS IoT's data endpoint: what the server sends to monitors ends
+	// up here, and a test plays the monitor.
+	Cloud *iotsim.Cloud
 	// Runner runs background sweeps on demand.
 	Runner  *scheduler.Runner
 	Catalog *i18n.Catalog
@@ -65,44 +69,58 @@ func WithNotifier(n notify.Notifier) Option { return func(o *options) { o.notifi
 // Config returns the configuration tests run with: production-like rules, test secrets.
 func Config() *config.Config {
 	return &config.Config{
-		Environment:              config.EnvTest,
-		HTTPAddr:                 ":0",
-		DatabaseURL:              "postgres://unused",
-		JWTSecretKey:             []byte("test-jwt-secret-key-0123456789abcdef"),
-		AppSecret:                []byte("test-app-secret-0123456789abcdefghij"),
-		AccessTokenTTL:           30 * time.Minute,
-		RefreshIdleTTL:           90 * 24 * time.Hour,
-		RefreshAbsoluteTTL:       365 * 24 * time.Hour,
-		RefreshReuseGrace:        60 * time.Second,
-		OTPTTL:                   10 * time.Minute,
-		OTPResendAfter:           60 * time.Second,
-		OTPMaxAttempts:           5,
-		OTPLockDuration:          15 * time.Minute,
-		OTPMaxSendsPerDay:        10,
-		AuthEmailEnabled:         true,
-		MailDriver:               "log",
-		SMTPTLS:                  "none",
-		SMSDriver:                "log",
-		FreeDiagnosesPerMonth:    5,
-		MaxDevicesPerAccount:     1,
-		DeviceOfflineAfter:       2 * time.Hour,
-		DeviceBindProof:          config.BindProofClaimCode, // tests of binding by id alone opt in with WithConfig
-		DeviceBindSeenWithin:     2 * time.Hour,
-		DevicePrebindGrace:       10 * time.Minute,
-		IoTTopicPrefix:           "plantie-test",
-		IoTMaxAge:                72 * time.Hour,
-		IoTBackfillMaxAge:        7 * 24 * time.Hour,
-		IoTBatchMaxRecords:       24,
-		IngestMaxBatch:           500,
-		IngestMaxAge:             30 * 24 * time.Hour,
-		IngestFutureTolerance:    5 * time.Minute,
-		UnbindRetentionDays:      30,
-		AccountDeletionGraceDays: 7,
-		MediaPublicBaseURL:       "https://media.example.test",
-		LegalTermsURL:            "https://example.test/terms",
-		LegalPrivacyURL:          "https://example.test/privacy",
-		SupportURL:               "https://example.test/support",
-		MinAppVersion:            "1.0.0",
+		Environment:           config.EnvTest,
+		HTTPAddr:              ":0",
+		DatabaseURL:           "postgres://unused",
+		JWTSecretKey:          []byte("test-jwt-secret-key-0123456789abcdef"),
+		AppSecret:             []byte("test-app-secret-0123456789abcdefghij"),
+		AccessTokenTTL:        30 * time.Minute,
+		RefreshIdleTTL:        90 * 24 * time.Hour,
+		RefreshAbsoluteTTL:    365 * 24 * time.Hour,
+		RefreshReuseGrace:     60 * time.Second,
+		OTPTTL:                10 * time.Minute,
+		OTPResendAfter:        60 * time.Second,
+		OTPMaxAttempts:        5,
+		OTPLockDuration:       15 * time.Minute,
+		OTPMaxSendsPerDay:     10,
+		AuthEmailEnabled:      true,
+		MailDriver:            "log",
+		SMTPTLS:               "none",
+		SMSDriver:             "log",
+		FreeDiagnosesPerMonth: 5,
+		MaxDevicesPerAccount:  1,
+		DeviceOfflineAfter:    2 * time.Hour,
+		DeviceBindProof:       config.BindProofClaimCode, // tests of binding by id alone opt in with WithConfig
+		DeviceBindSeenWithin:  2 * time.Hour,
+		DevicePrebindGrace:    10 * time.Minute,
+		IoTTopicPrefix:        "plantie-test",
+		IoTMaxAge:             72 * time.Hour,
+		IoTBackfillMaxAge:     7 * 24 * time.Hour,
+		IoTBatchMaxRecords:    24,
+		// Everything the server sends to monitors is switched on; it goes to App.Cloud.
+		IoTLink:                     config.IoTLinkAWS,
+		AWSRegion:                   "eu-central-1",
+		IoTDataEndpoint:             "test-ats.iot.eu-central-1.amazonaws.com", // never called
+		DisplayPublisherEnabled:     true,
+		DisplayPoll:                 time.Second,
+		DisplayRetry:                60 * time.Second,
+		DisplayMaxAttempts:          3,
+		DisplayAckTimeout:           60 * time.Second,
+		DisplayShadowEnabled:        true,
+		DisplayShadowScope:          config.ShadowScopeEnvironment,
+		DisplayShadowPoll:           2 * time.Second,
+		DisplayShadowConfirm:        30 * time.Second,
+		DisplayShadowConfirmTimeout: 24 * time.Hour,
+		IngestMaxBatch:              500,
+		IngestMaxAge:                30 * 24 * time.Hour,
+		IngestFutureTolerance:       5 * time.Minute,
+		UnbindRetentionDays:         30,
+		AccountDeletionGraceDays:    7,
+		MediaPublicBaseURL:          "https://media.example.test",
+		LegalTermsURL:               "https://example.test/terms",
+		LegalPrivacyURL:             "https://example.test/privacy",
+		SupportURL:                  "https://example.test/support",
+		MinAppVersion:               "1.0.0",
 	}
 }
 
@@ -137,9 +155,10 @@ func NewApp(t testing.TB, opts ...Option) *App {
 	clk := clock.NewFake(Start)
 	outbox := &notify.Recorder{Next: o.notifier}
 
-	blobs := blob.NewMemory()
+	blobs, cloud := blob.NewMemory(), iotsim.New()
 	srv, err := server.New(server.Deps{
-		Cfg: cfg, Log: logger, DB: database, Clock: clk, Catalog: catalog, Notifier: outbox, Blobs: blobs, Version: "test",
+		Cfg: cfg, Log: logger, DB: database, Clock: clk, Catalog: catalog, Notifier: outbox, Blobs: blobs, IoTLink: cloud,
+		Version: "test",
 	})
 	if err != nil {
 		t.Fatalf("build server: %v", err)
@@ -158,7 +177,7 @@ func NewApp(t testing.TB, opts ...Option) *App {
 	}
 
 	return &App{
-		T: t, Server: srv, Cfg: cfg, DB: database, Clock: clk, Outbox: outbox, Blobs: blobs, Runner: runner,
+		T: t, Server: srv, Cfg: cfg, DB: database, Clock: clk, Outbox: outbox, Blobs: blobs, Cloud: cloud, Runner: runner,
 		Catalog: catalog, URL: ts.URL, contract: contract,
 	}
 }

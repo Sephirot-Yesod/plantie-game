@@ -22,24 +22,34 @@ type QueueMessage struct {
 	Receipt string
 }
 
-// Worker moves device messages from the queue into the ingest service.
+// Handler deals with the body of one queue message. done says whether the message is
+// finished with; attrs describe the outcome for the log. An error for which IsInvalid
+// holds means the message never will be accepted, any other error a fault on this side.
+type Handler func(ctx context.Context, body []byte) (done bool, attrs []any, err error)
+
+// Worker moves messages from a queue that an IoT rule fills to their handler: readings
+// (Service.Handler) or display acknowledgements (AckHandler).
 type Worker struct {
+	Name       string // what the messages are, for the log
 	Queue      Queue
-	Service    *Service
+	Handler    Handler
 	Log        *slog.Logger
 	ErrorSleep time.Duration // pause after the queue could not be read
 }
 
 // Run reads the queue until ctx ends.
 func (w *Worker) Run(ctx context.Context) {
-	w.Log.Info("device message worker started")
+	if w.Name == "" {
+		w.Name = "device message"
+	}
+	w.Log.Info(w.Name + " worker started")
 	for ctx.Err() == nil {
 		messages, err := w.Queue.Receive(ctx)
 		if err != nil {
 			if ctx.Err() != nil {
 				break
 			}
-			w.Log.Error("reading the device message queue failed", "err", err)
+			w.Log.Error("reading the "+w.Name+" queue failed", "err", err)
 			select {
 			case <-ctx.Done():
 			case <-time.After(w.ErrorSleep):
@@ -50,7 +60,7 @@ func (w *Worker) Run(ctx context.Context) {
 			w.Handle(ctx, m)
 		}
 	}
-	w.Log.Info("device message worker stopped")
+	w.Log.Info(w.Name + " worker stopped")
 }
 
 // Handle deals with one message and decides whether it leaves the queue:
@@ -62,24 +72,28 @@ func (w *Worker) Run(ctx context.Context) {
 //     someone can look at what the firmware sent;
 //   - a fault on this side: left, to be tried again.
 func (w *Worker) Handle(ctx context.Context, m QueueMessage) {
-	out, err := w.Service.Handle(ctx, []byte(m.Body))
+	name := w.Name
+	if name == "" {
+		name = "device message"
+	}
+	done, attrs, err := w.Handler(ctx, []byte(m.Body))
+	attrs = append([]any{"message_id", m.ID}, attrs...)
 	switch {
 	case IsInvalid(err):
 		// The reason names fields, never their values.
-		w.Log.Warn("device message refused", "message_id", m.ID, "reason", err.Error())
+		w.Log.Warn(name+" refused", "message_id", m.ID, "reason", err.Error())
 		return
 	case err != nil:
-		w.Log.Error("device message failed; it will be tried again", "message_id", m.ID, "device", out.DeviceID, "err", err)
+		w.Log.Error(name+" failed; it will be tried again", append(attrs, "err", err)...)
 		return
-	case !out.Done():
-		w.Log.Debug("device message kept for a retry", "message_id", m.ID, "device", out.DeviceID, "result", out.Result)
+	case !done:
+		w.Log.Debug(name+" kept for a retry", attrs...)
 		return
 	}
 	if err := w.Queue.Delete(ctx, m); err != nil {
-		// It will be delivered again; readings are stored once whatever happens.
-		w.Log.Error("removing a handled device message failed", "message_id", m.ID, "err", err)
+		// It will be delivered again; handling a message twice changes nothing.
+		w.Log.Error("removing a handled "+name+" failed", "message_id", m.ID, "err", err)
 		return
 	}
-	w.Log.Debug("device message handled", "message_id", m.ID, "device", out.DeviceID, "kind", out.Kind,
-		"result", out.Result, "accepted", out.Accepted, "duplicates", out.Duplicates, "rejected", out.Rejected)
+	w.Log.Debug(name+" handled", attrs...)
 }

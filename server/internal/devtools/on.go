@@ -24,8 +24,10 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/db"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/display"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/entitlement"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/httpx"
+	"github.com/Sephirot-Yesod/plantie-game/server/internal/iotsim"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/clock"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/config"
 	"github.com/Sephirot-Yesod/plantie-game/server/internal/platform/notify"
@@ -50,6 +52,9 @@ type Tools struct {
 	log      *slog.Logger
 	clock    *clock.Offset
 	recorder *notify.Recorder
+	// cloud stands in for AWS IoT's data endpoint when IOT_LINK=simulated: what the server
+	// sends to a monitor ends up here, and the simulator plays the monitor.
+	cloud *iotsim.Cloud
 }
 
 // Setup returns the tools when they are enabled, or nil when they are not.
@@ -60,7 +65,7 @@ func Setup(ctx context.Context, cfg *config.Config, database *pg.DB, log *slog.L
 	if cfg.IsProduction() { // config.Validate already refuses this; never rely on one check
 		return nil, fmt.Errorf("developer tools cannot be enabled in production")
 	}
-	t := &Tools{cfg: cfg, db: database, log: log, clock: clock.NewOffset(0), recorder: &notify.Recorder{}}
+	t := &Tools{cfg: cfg, db: database, log: log, clock: clock.NewOffset(0), recorder: &notify.Recorder{}, cloud: iotsim.New()}
 
 	// The clock offset survives restarts: rows written "in the future" would otherwise
 	// confuse the next run.
@@ -84,6 +89,14 @@ func (t *Tools) Clock() clock.Clock {
 		return clock.System{}
 	}
 	return t.clock
+}
+
+// Link returns the stand-in for AWS IoT's data endpoint, or nil when the tools are off.
+func (t *Tools) Link() display.Link {
+	if t == nil {
+		return nil // a nil interface, not a typed nil pointer
+	}
+	return t.cloud
 }
 
 // WrapNotifier makes outgoing codes readable through GET /dev/v1/outbox.
@@ -124,6 +137,7 @@ func (t *Tools) Mount(app *server.App, runner *scheduler.Runner) {
 	route("PUT /dev/v1/i18n/{locale}/{key}", h.putMessage)
 	route("DELETE /dev/v1/i18n/{locale}/{key}", h.deleteMessage)
 	h.mountDeviceRoutes(route)
+	h.mountMonitorRoutes(route)
 }
 
 type handlers struct {
@@ -206,6 +220,7 @@ func (h *handlers) reset(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	h.t.clock.Set(0)
+	h.t.cloud.Reset()
 	return h.state(w, r)
 }
 
