@@ -64,7 +64,8 @@ Without `TEST_DATABASE_URL`, database tests skip.
   row before the device row.
 - **New table with `user_id`:** add it to a purger in `internal/server/purge.go`.
 - **Developer endpoints** live in `internal/devtools` behind the `devtools` build tag and
-  are never part of the OpenAPI contract.
+  are never part of the OpenAPI contract. What they remember goes in the `settings` table
+  (`shared.go`), never in the memory of the process: a hosted server can run as several.
 - **Nothing reaches a real monitor by accident.** What the server sends goes through
   `display.Link`. Tests use `testkit.App.Cloud`, local runs `IOT_LINK=simulated`; never run
   the server or a test with real AWS credentials or against plantie's topic prefixes. A

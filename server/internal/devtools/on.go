@@ -43,15 +43,15 @@ const Compiled = true
 // HeaderToken carries DEV_TOOLS_TOKEN.
 const HeaderToken = "X-Dev-Token"
 
-const settingClockOffset = "dev.clock_offset_seconds"
-
 // Tools is the developer-tools state. A nil *Tools means "off"; its methods are nil-safe.
 type Tools struct {
-	cfg      *config.Config
-	db       *pg.DB
-	log      *slog.Logger
-	clock    *clock.Offset
-	recorder *notify.Recorder
+	cfg *config.Config
+	db  *pg.DB
+	log *slog.Logger
+	// All three are kept in the database, so that they are the same for every process of
+	// a hosted server (shared.go).
+	clock  *sharedClock
+	outbox *outbox
 	// cloud stands in for AWS IoT's data endpoint when IOT_LINK=simulated: what the server
 	// sends to a monitor ends up here, and the simulator plays the monitor.
 	cloud *iotsim.Cloud
@@ -65,17 +65,15 @@ func Setup(ctx context.Context, cfg *config.Config, database *pg.DB, log *slog.L
 	if cfg.IsProduction() { // config.Validate already refuses this; never rely on one check
 		return nil, fmt.Errorf("developer tools cannot be enabled in production")
 	}
-	t := &Tools{cfg: cfg, db: database, log: log, clock: clock.NewOffset(0), recorder: &notify.Recorder{}, cloud: iotsim.New()}
-
+	t := &Tools{
+		cfg: cfg, db: database, log: log,
+		clock:  &sharedClock{Offset: clock.NewOffset(0), store: shared{db: database}},
+		outbox: &outbox{store: shared{db: database}},
+		cloud:  iotsim.NewWithStore(shared{db: database, prefix: prefixCloud}),
+	}
 	// The clock offset survives restarts: rows written "in the future" would otherwise
 	// confuse the next run.
-	raw, err := database.Q().GetSetting(ctx, settingClockOffset)
-	if err == nil {
-		var seconds int64
-		if json.Unmarshal(raw, &seconds) == nil && seconds > 0 {
-			t.clock.Set(time.Duration(seconds) * time.Second)
-		}
-	} else if !pg.NoRows(err) {
+	if err := t.clock.load(ctx); err != nil {
 		return nil, err
 	}
 	log.Warn("DEVELOPER TOOLS ARE ENABLED: /dev/v1 can read sign-in codes and move the clock",
@@ -104,8 +102,8 @@ func (t *Tools) WrapNotifier(n notify.Notifier) notify.Notifier {
 	if t == nil {
 		return n
 	}
-	t.recorder.Next = n
-	return t.recorder
+	t.outbox.next = n
+	return t.outbox
 }
 
 // Mount registers the /dev/v1 routes on the application's router.
@@ -114,6 +112,12 @@ func (t *Tools) Mount(app *server.App, runner *scheduler.Runner) {
 		return
 	}
 	h := &handlers{t: t, app: app, runner: runner}
+	// Another process may have moved the clock: look before handling a request.
+	inner := app.Handler
+	app.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.clock.sync(r.Context())
+		inner.ServeHTTP(w, r)
+	})
 	route := func(pattern string, fn func(w http.ResponseWriter, r *http.Request) error) {
 		app.Mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
 			token := r.Header.Get(HeaderToken)
@@ -186,24 +190,16 @@ func (h *handlers) advanceClock(w http.ResponseWriter, r *http.Request) error {
 	if body.Seconds <= 0 || body.Seconds > 5*366*24*3600 {
 		return httpx.InvalidField("seconds", "must be between 1 and five years")
 	}
-	next := h.t.clock.Get() + time.Duration(body.Seconds)*time.Second
-	if err := h.persistOffset(r.Context(), next); err != nil {
-		return err
+	// Added to what is stored, not to what this process believes: two processes moving the
+	// clock at once must not move it back.
+	if err := h.t.clock.change(r.Context(), func(seconds int64) int64 { return seconds + body.Seconds }); err != nil {
+		return httpx.Internal(err)
 	}
-	h.t.clock.Set(next)
 	// Readings need a partition for the month the clock is now in.
 	if err := migrations.EnsurePartitions(r.Context(), h.t.db.Pool, h.t.clock.Now()); err != nil {
 		return httpx.Internal(err)
 	}
 	return h.state(w, r)
-}
-
-func (h *handlers) persistOffset(ctx context.Context, offset time.Duration) error {
-	raw, _ := json.Marshal(int64(offset.Seconds()))
-	if err := h.t.db.Q().PutSetting(ctx, db.PutSettingParams{Key: settingClockOffset, Value: raw, Now: clock.System{}.Now()}); err != nil {
-		return httpx.Internal(err)
-	}
-	return nil
 }
 
 // reset empties everything users created and puts the clock back. Translations and plant
@@ -216,18 +212,27 @@ func (h *handlers) reset(w http.ResponseWriter, r *http.Request) error {
 	if _, err := h.t.db.Pool.Exec(r.Context(), stmt); err != nil {
 		return httpx.Internal(err)
 	}
-	if err := h.persistOffset(r.Context(), 0); err != nil {
-		return err
+	if err := h.t.clock.change(r.Context(), func(int64) int64 { return 0 }); err != nil {
+		return httpx.Internal(err)
 	}
-	h.t.clock.Set(0)
-	h.t.cloud.Reset()
+	if err := h.t.cloud.Reset(r.Context()); err != nil {
+		return httpx.Internal(err)
+	}
+	// Only the recorded messages: the prefix is the whole key.
+	if err := (shared{db: h.t.db, prefix: settingOutbox}).Clear(r.Context()); err != nil {
+		return httpx.Internal(err)
+	}
 	return h.state(w, r)
 }
 
 func (h *handlers) outbox(w http.ResponseWriter, r *http.Request) error {
 	to := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("to")))
 	items := []map[string]any{}
-	for _, m := range h.t.recorder.All(to) {
+	sent, err := h.t.outbox.all(r.Context(), to)
+	if err != nil {
+		return httpx.Internal(err)
+	}
+	for _, m := range sent {
 		items = append(items, map[string]any{
 			"channel": m.Channel, "to": m.To, "subject": m.Subject, "body": m.Body, "code": m.Code,
 			"sent_at": m.At.Format(time.RFC3339),

@@ -223,8 +223,9 @@ release() {
   # Who may call a service is not touched here: a new service starts private, and one that
   # was opened with STAGE=public stays open.
   log "deploy $SERVER"
-  # One instance at most: the stand-in for AWS IoT and the list of "sent" sign-in codes
-  # live in the memory of the process. It may scale to zero; both are rebuilt as needed.
+  # One instance is plenty, and the small database allows few connections. Cloud Run may
+  # still run two for a moment during a release, which is fine: what the developer tools
+  # remember (clock, "sent" sign-in codes, the stand-in for AWS IoT) is in the database.
   gc run deploy "$SERVER" --region "$GCP_REGION" --image "$REGISTRY/server:$TAG" --service-account "$(sa server)" \
     --add-cloudsql-instances "$CONNECTION" --set-env-vars "$SERVER_ENV" --set-secrets "$SERVER_SECRETS" \
     --min-instances 0 --max-instances 1 --cpu 1 --memory 512Mi --concurrency 80 --timeout 60 \

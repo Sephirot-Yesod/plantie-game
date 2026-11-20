@@ -44,6 +44,10 @@ func (h *handlers) monitorState(w http.ResponseWriter, r *http.Request) error {
 			return httpx.Internal(err)
 		}
 	}
+	messages, err := h.t.cloud.Published(r.Context(), display.DisplayTopic(cfg.IoTTopicPrefix, serial), after)
+	if err != nil {
+		return httpx.Internal(err)
+	}
 	out := map[string]any{
 		"serial":      serial,
 		"link":        cfg.IoTLink,
@@ -52,7 +56,7 @@ func (h *handlers) monitorState(w http.ResponseWriter, r *http.Request) error {
 		"shadow_name": cfg.DisplayShadowName(),
 		"publisher":   cfg.DisplayPublisherEnabled && h.app.Display.Link != nil,
 		"shadows":     cfg.DisplayShadowFor(serial) && h.app.Display.Link != nil,
-		"messages":    h.t.cloud.Published(display.DisplayTopic(cfg.IoTTopicPrefix, serial), after),
+		"messages":    messages,
 	}
 	doc, err := h.t.cloud.Shadow(r.Context(), serial, cfg.DisplayShadowName())
 	switch {
@@ -144,7 +148,7 @@ func (h *handlers) reportShadow(w http.ResponseWriter, r *http.Request) error {
 	if body.Reported == nil {
 		return httpx.InvalidField("reported", "is required")
 	}
-	if err := h.t.cloud.Report(r.PathValue("serial"), h.t.cfg.DisplayShadowName(), body.Reported); err != nil {
+	if err := h.t.cloud.Report(r.Context(), r.PathValue("serial"), h.t.cfg.DisplayShadowName(), body.Reported); err != nil {
 		return httpx.Internal(err)
 	}
 	return h.monitorState(w, r)
