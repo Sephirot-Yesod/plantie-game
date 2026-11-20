@@ -86,6 +86,10 @@ STAGE=public  infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env     # open the 
 STAGE=private infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env     # close them again
 ```
 
+Opening them takes an access control away, so it is a person's decision: an administrator
+runs `STAGE=public`, once. A release does not change who may call a service, so it stays
+open (or closed) across releases. Until it has been run, both links answer 403.
+
 The bucket is not public at all, which is why the API hands out the profile pictures.
 
 ## The mail account

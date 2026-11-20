@@ -36,8 +36,9 @@ make qa            # the full gate; run it before saying work is done
 A hosted test environment runs on Google Cloud (`doc/DEPLOY.gcp.md`). Release it with
 `STAGE=release infra/gcp/deploy.sh infra/gcp/plantie-game-dev.env`. The script names its
 project on every call: the machine's default `gcloud` project belongs to another product
-and must never be used or changed. Neither the script nor an agent applies organisation
-policies or other security settings; those are for an administrator to run by hand. That
+and must never be used or changed. Neither a release nor an agent applies organisation
+policies or takes access controls away (`STAGE=public`); those are for an administrator to
+run by hand. That
 environment sends real e-mail through the plantie system's Brevo account: use addresses
 under `example.test` for anything automated (they are never mailed).
 
