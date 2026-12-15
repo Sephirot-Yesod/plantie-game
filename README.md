@@ -10,6 +10,7 @@ Shop, subscriptions, push and the admin console come in later milestones.
 | Read this | For |
 |---|---|
 | [`doc/API.md`](doc/API.md) | Calling the API (iOS team): conventions, flows, error codes |
+| [`doc/api-guide/`](doc/api-guide/plantemoji-api-guide.md) | The guide handed to app developers: the hosted test API from the first call to every endpoint, with example answers. Markdown, and a [PDF](doc/api-guide/plantemoji-api-guide.pdf) with the binding diagram |
 | [`server/api/openapi.yaml`](server/api/openapi.yaml) | The contract (generate the Swift client from it) |
 | [`doc/PROTOCOL.device.md`](doc/PROTOCOL.device.md) | How the monitor talks to the backend (the hardware and protocol of the plantie system) |
 | [`doc/DEPLOY.gcp.md`](doc/DEPLOY.gcp.md) | The hosted test environment on Google Cloud: links, the tester key, releasing, cost |
